@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app",
+      "runtimeExecutable": "fnm",
+      "runtimeArgs": ["exec", "--using=26", "--", "node", "node_modules/vite/bin/vite.js"],
+      "port": 5173
+    },
+    {
+      "name": "prototypes",
+      "runtimeExecutable": "fnm",
+      "runtimeArgs": ["exec", "--using=26", "--", "node", "prototypes/node_modules/vite/bin/vite.js", "prototypes"],
+      "port": 5180
+    }
+  ]
+}

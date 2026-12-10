@@ -1,0 +1,90 @@
+/* Themes only set tokens. The default tokens in theme.css are the Clear theme. */
+
+.slide.t-editorial {
+  --ink: #1d2433;
+  --paper: #ffffff;
+  --muted: #5f6676;
+  --accent: #1f4fbf;
+  --rule: #e3e5ea;
+  --code-bg: #f2f4f8;
+  --pad: 7cqw;
+  --gap: 4cqw;
+  --band: 10cqw;
+  --f-title: 6.4cqw;
+  --f-heading: 3.6cqw;
+  --f-body: 2cqw;
+  --f-lead: 2.5cqw;
+  --f-quote: 3.6cqw;
+
+  --font-body: 'Source Sans 3', sans-serif;
+  --font-heading: 'Source Serif 4', serif;
+  --heading-weight: 500;
+  --heading-tracking: -0.01em;
+  --title-tracking: -0.015em;
+  --quote-font: 'Source Serif 4', serif;
+  --marker: '– ';
+
+  --motion-duration: 640ms;
+  --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --motion-stagger: 140ms;
+  --enter-heading: fade;
+  --enter-text: fade;
+  --enter-image: fade;
+  --enter-quote: fade;
+  --enter-code: fade;
+  --transition: fade;
+  --transition-duration: 520ms;
+}
+.slide.t-editorial.v-inverted {
+  --ink: #eef1f6;
+  --paper: #172033;
+  --muted: #a4adbf;
+  --accent: #8fb0ff;
+  --rule: #2a3550;
+  --code-bg: #1f2a40;
+}
+
+.slide.t-signal {
+  --ink: #f5f5f2;
+  --paper: #0f1012;
+  --muted: #9b9fa6;
+  --accent: #ffd400;
+  --rule: #2a2c30;
+  --code-bg: #1b1d21;
+  --pad: 5cqw;
+  --gap: 2.5cqw;
+  --f-title: 7.4cqw;
+  --f-heading: 4cqw;
+  --f-subheading: 2.6cqw;
+  --f-body: 2cqw;
+  --f-quote: 3.6cqw;
+
+  --font-body: 'Archivo Variable', sans-serif;
+  --heading-weight: 800;
+  --heading-stretch: 78%;
+  --heading-case: uppercase;
+  --heading-tracking: 0;
+  --title-tracking: -0.01em;
+  --quote-weight: 600;
+  --marker: square;
+  --overlay: linear-gradient(to top, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0) 70%);
+
+  --motion-duration: 280ms;
+  --motion-ease: cubic-bezier(0.3, 0, 0, 1);
+  --motion-stagger: 50ms;
+  --enter-heading: wipe;
+  --enter-text: rise;
+  --enter-image: zoom;
+  --enter-quote: wipe;
+  --enter-code: rise;
+  --transition: push;
+  --transition-duration: 380ms;
+}
+.slide.t-signal.v-inverted {
+  --ink: #0f1012;
+  --paper: #ffd400;
+  --muted: #4a4220;
+  --accent: #0f1012;
+  --rule: #e0bb00;
+  --code-bg: #f0c800;
+}

@@ -1,0 +1,58 @@
+/* Clear is the base theme: every token has its default here, and other themes override what they change. Reports and working decks. */
+.slide {
+  --ink: #14171a;
+  --paper: #ffffff;
+  --muted: #5b6470;
+  --accent: #c8102e;
+  --rule: #e4e6e9;
+  --code-bg: #f3f4f6;
+  --pad: 5.5cqw;
+  --gap: 3cqw;
+  --seam: 0.2cqw;
+  --band: 8.5cqw;
+  --f-title: 6cqw;
+  --f-heading: 3.4cqw;
+  --f-subheading: 2.4cqw;
+  --f-body: 1.9cqw;
+  --f-quote: 3.2cqw;
+  --f-small: 1.25cqw;
+  --f-code: 1.45cqw;
+  --f-lead: 2.3cqw;
+  /* Text that doesn't fit steps down by these factors before it is marked as overflowing. */
+  --fit-1: 0.86;
+  --fit-2: 0.74;
+  --fit: 1;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-heading: var(--font-body);
+  --font-mono: 'IBM Plex Mono', monospace;
+  --heading-weight: 600;
+  --heading-tracking: -0.015em;
+  --title-tracking: -0.025em;
+  --heading-case: none;
+  --heading-stretch: 100%;
+  --quote-font: var(--font-body);
+  --quote-weight: 400;
+  --marker: disc;
+  --image-radius: 0;
+  --image-filter: none;
+  --overlay: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 60%);
+  /* Motion. Entrances are named effects per content kind, played in layout order with a stagger. */
+  --motion-duration: 380ms;
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --motion-stagger: 80ms;
+  --enter-heading: rise;
+  --enter-text: fade;
+  --enter-image: fade;
+  --enter-quote: fade;
+  --enter-code: fade;
+  --transition: fade;
+  --transition-duration: 320ms;
+}
+
+.slide.v-inverted {
+  --ink: #f4f5f6;
+  --paper: #14171a;
+  --muted: #a3abb4;
+  --rule: #2a2f35;
+  --code-bg: #1f2428;
+}

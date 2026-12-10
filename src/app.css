@@ -1,3 +1,14 @@
+:root {
+  --ui-bg: #f4f5f6;
+  --ui-ink: #14171a;
+  --ui-muted: #5b6470;
+  font:
+    14px/1.4 'IBM Plex Sans',
+    sans-serif;
+  color: var(--ui-ink);
+  background: var(--ui-bg);
+}
+
 html,
 body,
 #root {
@@ -6,5 +17,38 @@ body,
 }
 
 .app {
-  height: 100%;
+  min-height: 100%;
+}
+
+.viewer {
+  display: grid;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.theme-sheet {
+  padding: 24px;
+}
+.theme-sheet > section + section {
+  margin-top: 32px;
+}
+.theme-sheet > section > h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.theme-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+.theme-sheet-grid figure {
+  margin: 0;
+}
+.theme-sheet-grid figcaption {
+  margin-top: 4px;
+  color: var(--ui-muted);
+  font-size: 12px;
 }

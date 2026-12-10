@@ -1,0 +1,44 @@
+/* Narrative talks read up close. */
+.slide.t-editorial {
+  --ink: #1d2433;
+  --paper: #ffffff;
+  --muted: #5f6676;
+  --accent: #1f4fbf;
+  --rule: #e3e5ea;
+  --code-bg: #f2f4f8;
+  --pad: 7cqw;
+  --gap: 4cqw;
+  --band: 10cqw;
+  --f-title: 6.4cqw;
+  --f-heading: 3.6cqw;
+  --f-body: 2cqw;
+  --f-lead: 2.5cqw;
+  --f-quote: 3.6cqw;
+
+  --font-body: 'Source Sans 3', sans-serif;
+  --font-heading: 'Source Serif 4', serif;
+  --heading-weight: 500;
+  --heading-tracking: -0.01em;
+  --title-tracking: -0.015em;
+  --quote-font: 'Source Serif 4', serif;
+  --marker: '– ';
+
+  --motion-duration: 640ms;
+  --motion-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --motion-stagger: 140ms;
+  --enter-heading: fade;
+  --enter-text: fade;
+  --enter-image: fade;
+  --enter-quote: fade;
+  --enter-code: fade;
+  --transition: fade;
+  --transition-duration: 520ms;
+}
+.slide.t-editorial.v-inverted {
+  --ink: #eef1f6;
+  --paper: #172033;
+  --muted: #a4adbf;
+  --accent: #8fb0ff;
+  --rule: #2a3550;
+  --code-bg: #1f2a40;
+}

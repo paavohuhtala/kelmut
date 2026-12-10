@@ -1,0 +1,250 @@
+.slide-frame {
+  container-type: size;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  position: relative;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--f-body);
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.slide > *:only-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.l-split {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+.l-split.l-col {
+  flex-direction: column;
+}
+.l-cell,
+.l-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.l-cell > *,
+.l-pane > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.l-layers {
+  display: grid;
+  height: 100%;
+}
+.l-layers > * {
+  grid-area: 1 / 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.l-layers > * > * {
+  flex: 1;
+  min-height: 0;
+}
+.l-layer-fg {
+  --ink: #ffffff;
+  --muted: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+  background: var(--overlay);
+}
+
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.fit {
+  --fit: 1;
+  min-width: 0;
+}
+.fit[data-fit='1'] {
+  --fit: var(--fit-1);
+}
+.fit[data-fit='2'] {
+  --fit: var(--fit-2);
+}
+.b-code-fit {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.b-heading p {
+  margin: 0;
+}
+.slot code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.slot :not(pre) > code {
+  padding: 0.05em 0.25em;
+  border-radius: 0.2em;
+  background: var(--code-bg);
+}
+.slot a {
+  color: inherit;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.15em;
+  text-decoration-skip-ink: none;
+}
+.slot.a-center {
+  justify-content: center;
+}
+.slot.a-end {
+  justify-content: flex-end;
+}
+
+.b-heading {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  font-stretch: var(--heading-stretch);
+  text-transform: var(--heading-case);
+  letter-spacing: var(--heading-tracking);
+  text-wrap: balance;
+}
+h1.b-heading {
+  font-size: calc(var(--f-title) * var(--fit));
+  line-height: 1.04;
+  letter-spacing: var(--title-tracking);
+}
+h3.b-heading {
+  font-size: calc(var(--f-subheading) * var(--fit));
+  line-height: 1.2;
+}
+h2.b-heading {
+  font-size: calc(var(--f-heading) * var(--fit));
+  line-height: 1.12;
+}
+
+.b-text p,
+.b-text ul,
+.b-text ol {
+  margin: 0 0 0.6em;
+}
+.b-text li > p,
+.b-text li > ul,
+.b-text li > ol {
+  margin: 0;
+}
+.b-text ul,
+.b-text ol {
+  padding-left: 1.1em;
+}
+.b-text ul {
+  list-style-type: var(--marker);
+}
+.b-text li > ul,
+.b-text li > ol {
+  margin-top: 0.35em;
+  font-size: 0.92em;
+}
+.b-text li {
+  margin-bottom: 0.35em;
+}
+.b-text li::marker {
+  color: var(--accent);
+}
+.b-text {
+  max-width: 34em;
+  text-wrap: pretty;
+}
+.b-text {
+  font-size: calc(var(--f-body) * var(--fit));
+}
+.emphasis .b-text {
+  color: var(--muted);
+  font-size: calc(var(--f-lead) * var(--fit));
+}
+
+.b-image {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: 0.8cqw;
+}
+.b-image img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: var(--image-radius);
+  filter: var(--image-filter);
+}
+.b-image figcaption {
+  font-size: var(--f-small);
+  color: var(--muted);
+}
+
+.b-quote {
+  margin: 0;
+  max-width: 30em;
+}
+.b-quote p {
+  margin: 0 0 1em;
+  font-family: var(--quote-font);
+  font-size: calc(var(--f-quote) * var(--fit));
+  line-height: 1.22;
+  font-weight: var(--quote-weight);
+  text-wrap: balance;
+}
+.b-quote p::before {
+  content: '“';
+  color: var(--accent);
+  margin-left: -0.45em;
+}
+.b-quote p::after {
+  content: '”';
+}
+.b-quote footer {
+  font-size: var(--f-small);
+  color: var(--muted);
+}
+
+.b-code {
+  margin: 0;
+  padding: 2cqw 2.4cqw;
+  background: var(--code-bg);
+  border-radius: 0.5cqw;
+  font-family: var(--font-mono);
+  font-size: calc(var(--f-code) * var(--fit));
+  line-height: 1.55;
+  white-space: pre;
+  overflow: hidden;
+  align-self: stretch;
+  flex: 0 1 auto !important;
+}
+
+.b-image .image-loading {
+  flex: 1;
+  background: var(--code-bg);
+  border-radius: var(--image-radius);
+}
+
+/* Off-screen thumbnails skip layout and paint, and a change inside one never lays out the others. */
+.slide-frame[data-mode='thumbnail'] {
+  content-visibility: auto;
+}

@@ -1,0 +1,45 @@
+/* Keynotes on projectors and in big rooms. */
+.slide.t-signal {
+  --ink: #f5f5f2;
+  --paper: #0f1012;
+  --muted: #9b9fa6;
+  --accent: #ffd400;
+  --rule: #2a2c30;
+  --code-bg: #1b1d21;
+  --pad: 5cqw;
+  --gap: 2.5cqw;
+  --f-title: 7.4cqw;
+  --f-heading: 4cqw;
+  --f-subheading: 2.6cqw;
+  --f-body: 2cqw;
+  --f-quote: 3.6cqw;
+
+  --font-body: 'Archivo Variable', sans-serif;
+  --heading-weight: 800;
+  --heading-stretch: 78%;
+  --heading-case: uppercase;
+  --heading-tracking: 0;
+  --title-tracking: -0.01em;
+  --quote-weight: 600;
+  --marker: square;
+  --overlay: linear-gradient(to top, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0) 70%);
+
+  --motion-duration: 280ms;
+  --motion-ease: cubic-bezier(0.3, 0, 0, 1);
+  --motion-stagger: 50ms;
+  --enter-heading: wipe;
+  --enter-text: rise;
+  --enter-image: zoom;
+  --enter-quote: wipe;
+  --enter-code: rise;
+  --transition: push;
+  --transition-duration: 380ms;
+}
+.slide.t-signal.v-inverted {
+  --ink: #0f1012;
+  --paper: #ffd400;
+  --muted: #4a4220;
+  --accent: #0f1012;
+  --rule: #e0bb00;
+  --code-bg: #f0c800;
+}

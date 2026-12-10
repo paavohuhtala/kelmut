@@ -245,6 +245,51 @@ h2.b-heading {
 }
 
 /* Off-screen thumbnails skip layout and paint, and a change inside one never lays out the others. */
-.slide-frame[data-mode='thumbnail'] {
+.slide-frame[data-mode='thumbnail'],
+.slide-frame[data-mode='preview'] {
   content-visibility: auto;
+}
+
+/* Silhouettes of empty areas in layout previews */
+.ph {
+  --ph: color-mix(in srgb, var(--muted) 28%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqw;
+}
+.ph-line {
+  display: block;
+  height: 1.3cqw;
+  border-radius: 0.4cqw;
+  background: var(--ph);
+}
+.ph-heading .ph-line {
+  height: 3cqw;
+}
+.ph-heading.is-emphasis .ph-line {
+  height: 4.6cqw;
+}
+.ph-quote {
+  padding-left: 3cqw;
+  border-left: 0.5cqw solid var(--ph);
+}
+.ph-quote .ph-line {
+  height: 2cqw;
+}
+.ph-code {
+  flex: 1;
+  padding: 2cqw;
+  border-radius: 0.8cqw;
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+.ph-image {
+  flex: 1;
+  min-height: 0;
+  background: var(--ph);
+}
+.ph-any {
+  --ph: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.ph-any.is-emphasis .ph-line {
+  height: 2cqw;
 }

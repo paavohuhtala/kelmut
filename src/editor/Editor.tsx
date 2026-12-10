@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { blankLike, editLayout, insertSlide, setTheme, setTitle, updateBlock } from '../model/ops'
+import { applyLayout, blankLike, editLayout, insertSlide, setTheme, setTitle, updateBlock } from '../model/ops'
 import { setBlock } from '../model/tree'
 import { sampleDeck } from '../model/sample'
-import type { Deck, ThemeId } from '../model/types'
+import type { Deck, Slide as SlideData, ThemeId } from '../model/types'
 import { Presenter } from '../present/Presenter'
 import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
@@ -12,6 +12,7 @@ import { redo, undo } from '../text/undo'
 import { ThemeContext } from '../themes'
 import { DeckBar } from './DeckBar'
 import { isTyping } from './keys'
+import { LayoutPicker } from './LayoutPicker'
 import { Rail } from './Rail'
 import { ThemeGallery } from './ThemeGallery'
 import './editor.css'
@@ -44,6 +45,7 @@ function Editor({ deck, store }: Props) {
   const [currentId, setCurrentId] = useState(slides[0].id)
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null)
+  const [previewSlide, setPreviewSlide] = useState<SlideData | null>(null)
   const [presenting, setPresenting] = useState(false)
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
@@ -109,9 +111,25 @@ function Editor({ deck, store }: Props) {
         <Rail slides={slides} currentId={slide.id} onSelect={selectSlide} onAdd={addSlide} />
         <main className="canvas" ref={canvas}>
           <div className="canvas-slide">
-            <EditingContext value={editing}>
-              <Slide slide={slide} mode="edit" />
-            </EditingContext>
+            <div className="canvas-toolbar">
+              <LayoutPicker
+                deck={deck}
+                slide={slide}
+                onPreview={setPreviewSlide}
+                onPick={(layout) => {
+                  setPreviewSlide(null)
+                  setSelectedSlotId(null)
+                  update((d) => applyLayout(d, slide.id, layout))
+                }}
+              />
+            </div>
+            {previewSlide ? (
+              <Slide slide={previewSlide} mode="preview" />
+            ) : (
+              <EditingContext value={editing}>
+                <Slide slide={slide} mode="edit" />
+              </EditingContext>
+            )}
           </div>
         </main>
       </div>

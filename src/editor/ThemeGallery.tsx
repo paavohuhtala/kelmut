@@ -31,6 +31,7 @@ export function ThemeGallery({ current, samples, onPreview, onPick }: Props) {
             <button
               key={theme.id}
               type="button"
+              aria-label={theme.name}
               aria-pressed={theme.id === current}
               className="theme-option"
               onPointerEnter={() => onPreview(theme.id)}

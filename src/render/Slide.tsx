@@ -4,11 +4,13 @@ import { useTheme } from '../themes'
 import { BlockView } from './BlockView'
 import { bleeds, childEdges, paddingFor, slideEdges, type Edges } from './edges'
 import { AddContent } from './AddContent'
+import { Silhouette } from './Silhouette'
 import { useEditing } from './editing'
 import './slide.css'
 
-/** One renderer for every place a slide appears. The mode decides editability, motion and interactivity. */
-export type RenderMode = 'edit' | 'present' | 'thumbnail' | 'print'
+/** One renderer for every place a slide appears. The mode decides editability, motion and interactivity. A preview is
+ * a static slide that draws its empty areas, for choosing a layout. */
+export type RenderMode = 'edit' | 'present' | 'thumbnail' | 'print' | 'preview'
 
 /** Presenting state: areas held back until a click, and blocks moving to or from the neighbouring slide by transition name. */
 export type Motion = { held: ReadonlySet<string>; moving: ReadonlyMap<string, string> }
@@ -99,7 +101,11 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
     .filter(Boolean)
     .join(' ')
   const style = moving && block ? ({ '--morph': moving, '--morph-class': movingClass(block.kind) } as CSSProperties) : undefined
-  const content = block && <BlockView block={block} mode={mode} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />
+  const content = block ? (
+    <BlockView block={block} mode={mode} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />
+  ) : mode === 'preview' ? (
+    <Silhouette slot={slot} />
+  ) : null
   if (mode === 'edit') return <EditableSlot slot={slot} className={className} content={content} />
   return (
     <div className={className} style={style} data-slot-id={slot.id} data-kind={block?.kind} data-reveal={block?.reveal || undefined}>

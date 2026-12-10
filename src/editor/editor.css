@@ -224,13 +224,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px;
+  padding: 48px 32px 32px;
   overflow: auto;
 }
 .canvas-slide {
   position: relative;
   flex: none;
-  width: min(100%, calc((100cqh - 64px) * 16 / 9));
+  width: min(100%, calc((100cqh - 80px) * 16 / 9));
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.06),
     0 4px 16px rgba(0, 0, 0, 0.06);
@@ -336,4 +336,65 @@
   padding: 0 8px;
   outline: none;
   background: none;
+}
+
+/* Canvas toolbar and layouts */
+.canvas-toolbar {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 6px;
+  display: flex;
+  gap: 4px;
+  z-index: 2;
+}
+.layout-picker {
+  display: grid;
+  grid-template-columns: repeat(2, 200px);
+  gap: 12px 10px;
+}
+.layout-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-muted);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+}
+.layout-option-slide {
+  position: relative;
+  display: block;
+  border-radius: 3px;
+  overflow: hidden;
+  outline: 1px solid var(--ui-line);
+}
+.layout-option:hover .layout-option-slide,
+.layout-option:focus-visible .layout-option-slide {
+  outline-color: var(--ui-muted);
+}
+.layout-option[aria-pressed='true'] {
+  color: var(--ui-text);
+}
+.layout-option[aria-pressed='true'] .layout-option-slide {
+  outline: 2px solid var(--ui-accent);
+}
+.layout-option:focus-visible {
+  outline: none;
+}
+.layout-option-warning {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: var(--ui-danger);
+  color: white;
 }

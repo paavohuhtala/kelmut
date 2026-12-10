@@ -1,0 +1,101 @@
+.presenter {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+.presenter-stage {
+  width: min(100vw, calc(100vh * 16 / 9));
+}
+.presenter .slot.is-held > * {
+  visibility: hidden;
+}
+.presenter .b-image {
+  overflow: hidden;
+}
+
+/* Slide transitions. The presenter sets the theme's transition and duration on the root while one runs. */
+:root[data-transition] ::view-transition-group(*),
+:root[data-transition] ::view-transition-old(*),
+:root[data-transition] ::view-transition-new(*) {
+  animation-duration: var(--transition-duration);
+}
+:root[data-transition='push'] ::view-transition-old(root) {
+  animation: push-out var(--transition-duration) cubic-bezier(0.3, 0, 0, 1) both;
+}
+:root[data-transition='push'] ::view-transition-new(root) {
+  animation: push-in var(--transition-duration) cubic-bezier(0.3, 0, 0, 1) both;
+}
+:root[data-transition='push'][data-direction='back'] ::view-transition-old(root) {
+  animation-name: push-out-back;
+}
+:root[data-transition='push'][data-direction='back'] ::view-transition-new(root) {
+  animation-name: push-in-back;
+}
+@keyframes push-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes push-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes push-out-back {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes push-in-back {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* Magic transition. The content moves, not its area, since the same text can sit at the bottom of one area and the
+   top of another. Text is shrink-wrapped so its snapshot scales with the type. */
+.presenter .slot.is-morphing:not(.k-image) > :first-child,
+.presenter .slot.is-morphing.k-image img {
+  view-transition-name: var(--morph);
+  view-transition-class: var(--morph-class);
+}
+.presenter .slot.is-morphing.k-heading > :first-child,
+.presenter .slot.is-morphing.k-text > :first-child {
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Moving images are pinned to their picture by magicTransition.ts and clipped by the moving box. Letting the picture
+   overflow its crop puts the whole picture in each snapshot, so the moving box is always filled. A named element is
+   left out of the page snapshot, so the overflow never shows on the slides themselves. */
+.presenter .slot.is-morphing.k-image img {
+  overflow: visible;
+}
+::view-transition-group(*.morph-image) {
+  overflow: clip;
+}
+::view-transition-old(*.morph-image),
+::view-transition-new(*.morph-image) {
+  animation: none;
+  inset: auto;
+}
+
+/* Moving text keeps its proportions instead of stretching to the moving box. */
+::view-transition-old(*.morph-text),
+::view-transition-new(*.morph-text) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left top;
+}
+
+/* Moving content is layered by role, not by document order, so a heading never passes under an image. */
+::view-transition-group(*.morph-text) {
+  z-index: 1;
+}
+::view-transition-group(*.morph-heading) {
+  z-index: 2;
+}

@@ -8,14 +8,17 @@ import './slide.css'
 /** One renderer for every place a slide appears. The mode decides editability, motion and interactivity. */
 export type RenderMode = 'edit' | 'present' | 'thumbnail' | 'print'
 
-type Props = { slide: SlideData; mode: RenderMode; className?: string }
+/** Presenting state: areas held back until a click, and blocks moving to or from the neighbouring slide by transition name. */
+export type Motion = { held: ReadonlySet<string>; moving: ReadonlyMap<string, string> }
 
-export function Slide({ slide, mode, className }: Props) {
+type Props = { slide: SlideData; mode: RenderMode; motion?: Motion; className?: string }
+
+export function Slide({ slide, mode, motion, className }: Props) {
   const theme = useTheme()
   return (
     <div className={className ? `slide-frame ${className}` : 'slide-frame'} data-mode={mode}>
       <div className={`slide t-${theme} v-${slide.variant ?? 'default'}`}>
-        <LayoutNodeView node={slide.root} edges={slideEdges} mode={mode} />
+        <LayoutNodeView node={slide.root} edges={slideEdges} mode={mode} motion={motion} />
       </div>
     </div>
   )
@@ -36,13 +39,13 @@ function flexFor(size: Size, total: number, child: LayoutNode, edges: Edges, dir
   return { flex: `0 0 calc(var(--band) + ${paddingFor(child, start)} + ${paddingFor(child, end)})` }
 }
 
-type NodeProps = { node: LayoutNode; edges: Edges; mode: RenderMode }
+type NodeProps = { node: LayoutNode; edges: Edges; mode: RenderMode; motion?: Motion }
 
-function LayoutNodeView({ node, edges, mode }: NodeProps) {
+function LayoutNodeView({ node, edges, ...rest }: NodeProps) {
   if (node.type === 'slot') {
     return (
       <div className={bleeds(node) ? 'l-pane is-bleed' : 'l-pane'} style={paneStyle(node, edges)}>
-        <SlotView slot={node} mode={mode} />
+        <SlotView slot={node} {...rest} />
       </div>
     )
   }
@@ -51,10 +54,10 @@ function LayoutNodeView({ node, edges, mode }: NodeProps) {
     return (
       <div className="l-layers">
         <div className="l-layer-bg">
-          <LayoutNodeView node={background} edges={edges} mode={mode} />
+          <LayoutNodeView node={background} edges={edges} {...rest} />
         </div>
         <div className="l-layer-fg">
-          <LayoutNodeView node={foreground} edges={edges} mode={mode} />
+          <LayoutNodeView node={foreground} edges={edges} {...rest} />
         </div>
       </div>
     )
@@ -67,7 +70,7 @@ function LayoutNodeView({ node, edges, mode }: NodeProps) {
         const inner = childEdges(node, edges, i)
         return (
           <div key={child.id} className="l-cell" style={flexFor(node.sizes[i] ?? 1, total, child, inner, node.dir)}>
-            <LayoutNodeView node={child} edges={inner} mode={mode} />
+            <LayoutNodeView node={child} edges={inner} {...rest} />
           </div>
         )
       })}
@@ -77,13 +80,25 @@ function LayoutNodeView({ node, edges, mode }: NodeProps) {
 
 const numeric = (size: Size) => (typeof size === 'number' ? size : 0)
 
-function SlotView({ slot, mode }: { slot: SlotNode; mode: RenderMode }) {
+// The kind of moving content picks how its transition looks and where it layers. See present.css.
+const movingClass = (kind: string) => (kind === 'image' ? 'morph-image' : `morph-text morph-${kind}`)
+
+function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; motion?: Motion }) {
   const { block } = slot
-  const className = ['slot', block ? `k-${block.kind}` : 'is-empty', slot.emphasis && 'emphasis', slot.align && `a-${slot.align}`]
+  const moving = block && motion?.moving.get(block.id)
+  const className = [
+    'slot',
+    block ? `k-${block.kind}` : 'is-empty',
+    slot.emphasis && 'emphasis',
+    slot.align && `a-${slot.align}`,
+    motion?.held.has(slot.id) && 'is-held',
+    moving && 'is-morphing',
+  ]
     .filter(Boolean)
     .join(' ')
+  const style = moving && block ? ({ '--morph': moving, '--morph-class': movingClass(block.kind) } as CSSProperties) : undefined
   return (
-    <div className={className} data-slot-id={slot.id} data-kind={block?.kind} data-reveal={block?.reveal || undefined}>
+    <div className={className} style={style} data-slot-id={slot.id} data-kind={block?.kind} data-reveal={block?.reveal || undefined}>
       {block && <BlockView block={block} mode={mode} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />}
     </div>
   )

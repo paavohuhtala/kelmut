@@ -1,0 +1,48 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const presenter = (page: Page) => page.locator('.presenter')
+const current = (page: Page) => presenter(page).locator('.slide')
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Present' }).click()
+  await expect(presenter(page)).toBeVisible()
+})
+
+test('steps through slides and reveals, and back', async ({ page }) => {
+  await expect(current(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
+  await page.keyboard.press('End')
+  const held = current(page).locator('[data-reveal]')
+  await expect(held).not.toHaveClass(/is-held/)
+  await page.keyboard.press('ArrowLeft')
+  await expect(held).toHaveClass(/is-held/)
+  await expect(held.getByText('Rebuild the landing steps')).toBeHidden()
+  await page.keyboard.press('ArrowLeft')
+  await expect(current(page).locator('[data-reveal]')).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(held).toHaveClass(/is-held/)
+  await page.keyboard.press('Space')
+  await expect(held.getByText('Rebuild the landing steps')).toBeVisible()
+})
+
+test('moves forward on click and back on right-click', async ({ page }) => {
+  await presenter(page).click()
+  await expect(current(page).getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
+  await presenter(page).click({ button: 'right' })
+  await expect(current(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
+})
+
+test('stays on the last step at the end', async ({ page }) => {
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(current(page).getByText('Rebuild the landing steps')).toBeVisible()
+  await expect(presenter(page)).toBeVisible()
+})
+
+test('returns to the deck on Escape, at the slide it ended on', async ({ page }) => {
+  await page.keyboard.press('End')
+  await page.keyboard.press('Escape')
+  await expect(presenter(page)).toHaveCount(0)
+  await expect(page.locator('.viewer [data-slide-id]').last()).toBeInViewport()
+})

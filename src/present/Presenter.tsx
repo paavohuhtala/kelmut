@@ -1,0 +1,142 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal, flushSync } from 'react-dom'
+import type { Slide as SlideData } from '../model/types'
+import { animateMovingImages, matchedBlocks, measureMovingImages } from '../render/magicTransition'
+import { enteringWith, playEntrances, prefersReducedMotion } from '../render/motion'
+import { Slide, type Motion } from '../render/Slide'
+import { back, forward, presentedSlides, revealsOf, startPosition, toFirst, toLast, type Move, type Position } from './steps'
+import './present.css'
+
+type Props = { slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
+
+const noMoving: ReadonlyMap<string, string> = new Map()
+
+export function Presenter({ slides: all, startSlideId, onExit }: Props) {
+  const slides = useMemo(() => presentedSlides(all), [all])
+  const [at, setAt] = useState<Position>(() => startPosition(all, slides, startSlideId))
+  const [lastMove, setLastMove] = useState<Move['kind'] | 'start' | 'back'>('start')
+  const [moving, setMoving] = useState(noMoving)
+  const root = useRef<HTMLDivElement>(null)
+
+  const slide = slides[Math.min(at.index, slides.length - 1)]
+  const reveals = revealsOf(slide)
+
+  const move = (plan: (slides: SlideData[], at: Position) => Move | null) => {
+    const next = plan(slides, at)
+    if (!next) return
+    const apply = () =>
+      flushSync(() => {
+        setAt(next.to)
+        setLastMove(next.direction === 'back' ? 'back' : next.kind)
+      })
+    const stage = root.current?.querySelector<HTMLElement>('.slide')
+    const transition = stage && getComputedStyle(stage).getPropertyValue('--transition').trim()
+    if (
+      next.kind !== 'slide' ||
+      !stage ||
+      !document.startViewTransition ||
+      prefersReducedMotion() ||
+      !transition ||
+      transition === 'none'
+    ) {
+      apply()
+      return
+    }
+    const html = document.documentElement
+    html.dataset.transition = transition
+    html.dataset.direction = next.direction
+    html.style.setProperty('--transition-duration', getComputedStyle(stage).getPropertyValue('--transition-duration'))
+    flushSync(() => setMoving(matchedBlocks(slide, slides[next.to.index])))
+    const before = measureMovingImages(stage)
+    let after: typeof before = new Map()
+    // The new slide is captured once the update resolves, so wait for its images. Otherwise they pop in mid-move.
+    const viewTransition = document.startViewTransition(async () => {
+      apply()
+      const images = Array.from(root.current?.querySelectorAll('img') ?? [])
+      await Promise.all(images.map((img) => img.decode().catch(() => {})))
+      if (root.current) after = measureMovingImages(root.current)
+    })
+    viewTransition.ready.then(() => animateMovingImages(before, after)).catch(() => {})
+    viewTransition.finished.finally(() => {
+      delete html.dataset.transition
+      delete html.dataset.direction
+      html.style.removeProperty('--transition-duration')
+      setMoving(noMoving)
+    })
+  }
+
+  const exit = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    onExit(slide.id)
+  }
+
+  const keys: Record<string, () => void> = {
+    ArrowRight: () => move(forward),
+    ArrowDown: () => move(forward),
+    PageDown: () => move(forward),
+    ' ': () => move(forward),
+    Enter: () => move(forward),
+    ArrowLeft: () => move(back),
+    ArrowUp: () => move(back),
+    PageUp: () => move(back),
+    Backspace: () => move(back),
+    Home: () => move(toFirst),
+    End: () => move(toLast),
+    Escape: exit,
+  }
+
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    const action = keys[e.key]
+    if (!action) return
+    e.preventDefault()
+    e.stopPropagation()
+    action()
+  })
+  const onClick = useEffectEvent(() => move(forward))
+  const onContextMenu = useEffectEvent((e: MouseEvent) => {
+    e.preventDefault()
+    move(back)
+  })
+  const onFullscreenChange = useEffectEvent(() => {
+    if (!document.fullscreenElement) exit()
+  })
+
+  // Presenting takes over the whole screen and every key, so input is handled here rather than on focusable controls.
+  useEffect(() => {
+    const stage = root.current
+    stage?.requestFullscreen?.().catch(() => {})
+    const handleFullscreen = () => onFullscreenChange()
+    const handleClick = () => onClick()
+    document.addEventListener('fullscreenchange', handleFullscreen)
+    window.addEventListener('keydown', onKey, true)
+    stage?.addEventListener('click', handleClick)
+    stage?.addEventListener('contextmenu', onContextMenu)
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreen)
+      window.removeEventListener('keydown', onKey, true)
+      stage?.removeEventListener('click', handleClick)
+      stage?.removeEventListener('contextmenu', onContextMenu)
+    }
+  }, [])
+
+  // Entering a slide going forward plays its entrances, and a reveal plays the revealed element's. Going back never does.
+  const playEntering = useEffectEvent(() => {
+    const stage = root.current?.querySelector<HTMLElement>('.slide')
+    if (!stage || prefersReducedMotion() || lastMove === 'back') return
+    if (lastMove === 'reveal') playEntrances(stage, [reveals[at.step - 1]])
+    else playEntrances(stage, enteringWith(slide.root, moving))
+  })
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new position is the trigger, not a value it reads
+  useLayoutEffect(() => playEntering(), [at, lastMove])
+
+  const motion: Motion = { held: new Set(reveals.slice(at.step).map((s) => s.id)), moving }
+
+  return createPortal(
+    <div ref={root} className="presenter">
+      <div className="presenter-stage">
+        <Slide slide={slide} mode="present" motion={motion} />
+      </div>
+    </div>,
+    document.body,
+  )
+}

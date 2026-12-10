@@ -45,6 +45,14 @@ const samples = (): [LayoutId, Block[]][] => [
     ],
   ],
   ['title-background', [headingBlock('Next season'), imageBlock(sampleImages.coast, 'Coastline seen from the tower')]],
+  [
+    'side-by-side',
+    [
+      headingBlock('Next season'),
+      { ...textBlock('- Rebuild the landing steps\n- Open the tower to visitors on summer weekends'), reveal: true },
+      imageBlock(sampleImages.coast, 'Coastline seen from the tower'),
+    ],
+  ],
 ]
 
 export const sampleDeck = (): Deck => ({

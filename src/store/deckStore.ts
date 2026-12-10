@@ -157,7 +157,12 @@ export class DeckStore {
       const block = this.readBlock(blockId)
       return block ? [{ ...rest, block }] : []
     })
-    return { theme: (this.meta.get('theme') as ThemeId | undefined) ?? 'clear', slides, shelf }
+    return {
+      title: (this.meta.get('title') as string | undefined) ?? '',
+      theme: (this.meta.get('theme') as ThemeId | undefined) ?? 'clear',
+      slides,
+      shelf,
+    }
   }
 
   private write(next: Deck) {
@@ -175,6 +180,7 @@ export class DeckStore {
     for (const id of Array.from(this.blocks.keys())) if (!referenced.has(id)) this.blocks.delete(id)
 
     this.writeSlides(next.slides)
+    if (this.meta.get('title') !== next.title) this.meta.set('title', next.title)
     if (this.meta.get('theme') !== next.theme) this.meta.set('theme', next.theme)
 
     const shelf: StoredShelfItem[] = next.shelf.map(({ block, ...rest }) => ({ blockId: block.id, ...rest }))

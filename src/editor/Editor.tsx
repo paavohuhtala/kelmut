@@ -1,0 +1,119 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { blankLike, insertSlide, setTheme, setTitle } from '../model/ops'
+import { sampleDeck } from '../model/sample'
+import type { Deck, ThemeId } from '../model/types'
+import { Presenter } from '../present/Presenter'
+import { EditingContext } from '../render/editing'
+import { Slide } from '../render/Slide'
+import type { DeckStore } from '../store/deckStore'
+import { useDeckStore } from '../store/useDeckStore'
+import { ThemeContext } from '../themes'
+import { DeckBar } from './DeckBar'
+import { isTyping } from './keys'
+import { Rail } from './Rail'
+import { ThemeGallery } from './ThemeGallery'
+import './editor.css'
+
+export function EditorRoute() {
+  const [deck, store] = useDeckStore('kelmut-deck', sampleDeck)
+  useUndoKeys(store)
+  return deck && <Editor deck={deck} update={store.update} />
+}
+
+function useUndoKeys(store: DeckStore) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+      if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y') || isTyping(e.target)) return
+      e.preventDefault()
+      if (key === 'y' || e.shiftKey) store.undoManager.redo()
+      else store.undoManager.undo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [store])
+}
+
+type Props = { deck: Deck; update: (op: (deck: Deck) => Deck) => void }
+
+function Editor({ deck, update }: Props) {
+  const { slides } = deck
+  const [currentId, setCurrentId] = useState(slides[0].id)
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
+  const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null)
+  const [presenting, setPresenting] = useState(false)
+
+  // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
+  const slide = slides.find((s) => s.id === currentId) ?? slides[0]
+
+  useEffect(() => {
+    document.title = deck.title || 'Untitled deck'
+  }, [deck.title])
+
+  // A press on the canvas around the slide clears the selection. Areas stop the press from reaching it.
+  const canvas = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const element = canvas.current
+    const clear = () => setSelectedSlotId(null)
+    element?.addEventListener('mousedown', clear)
+    return () => element?.removeEventListener('mousedown', clear)
+  }, [])
+
+  const editing = useMemo(() => ({ selectedSlotId, selectSlot: setSelectedSlotId }), [selectedSlotId])
+
+  const selectSlide = (slideId: string) => {
+    setCurrentId(slideId)
+    setSelectedSlotId(null)
+  }
+
+  const addSlide = () => {
+    const added = blankLike(slides[slides.length - 1])
+    update((d) => insertSlide(d, d.slides.length, added))
+    selectSlide(added.id)
+  }
+
+  const gallerySamples = slides.slice(0, 2)
+
+  return (
+    <ThemeContext value={previewTheme ?? deck.theme}>
+      <div className="editor">
+        <DeckBar
+          title={deck.title}
+          onTitle={(title) => update((d) => setTitle(d, title))}
+          theme={
+            <ThemeGallery
+              current={deck.theme}
+              samples={gallerySamples}
+              onPreview={setPreviewTheme}
+              onPick={(theme) => {
+                setPreviewTheme(null)
+                update((d) => setTheme(d, theme))
+              }}
+            />
+          }
+          onPresent={() => setPresenting(true)}
+        />
+        <Rail slides={slides} currentId={slide.id} onSelect={selectSlide} onAdd={addSlide} />
+        <main className="canvas" ref={canvas}>
+          <div className="canvas-slide">
+            <EditingContext value={editing}>
+              <Slide slide={slide} mode="edit" />
+            </EditingContext>
+          </div>
+        </main>
+      </div>
+      {presenting && (
+        <ThemeContext value={deck.theme}>
+          <Presenter
+            slides={slides}
+            startSlideId={slide.id}
+            onExit={(slideId) => {
+              setPresenting(false)
+              selectSlide(slideId)
+            }}
+          />
+        </ThemeContext>
+      )}
+    </ThemeContext>
+  )
+}

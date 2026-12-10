@@ -15,6 +15,7 @@ import {
   placeFromShelf,
   setSlideFields,
   setTheme,
+  setTitle,
   slideFromLayout,
   slideTitle,
   updateBlock,
@@ -22,7 +23,7 @@ import {
 import { blocksIn, setEdge, slotsInOrder } from './tree'
 import type { Deck, Slide } from './types'
 
-const deckOf = (...slides: Slide[]): Deck => ({ theme: 'clear', slides, shelf: [] })
+const deckOf = (...slides: Slide[]): Deck => ({ title: '', theme: 'clear', slides, shelf: [] })
 const slideIds = (deck: Deck) => deck.slides.map((s) => s.id)
 
 describe('slides', () => {
@@ -49,6 +50,11 @@ describe('slides', () => {
   it('changes slide fields only when they differ', () => {
     expect(setSlideFields(deck, a.id, { hidden: true }).slides[0].hidden).toBe(true)
     expect(setSlideFields(deck, a.id, { variant: undefined })).toBe(deck)
+  })
+
+  it('changes the title only when it differs', () => {
+    expect(setTitle(deck, '')).toBe(deck)
+    expect(setTitle(deck, 'Talk').title).toBe('Talk')
   })
 
   it('changes the theme only when it differs', () => {

@@ -56,6 +56,7 @@ const samples = (): [LayoutId, Block[]][] => [
 ]
 
 export const sampleDeck = (): Deck => ({
+  title: 'Kallio Point light',
   theme: 'clear',
   slides: samples().map(([layout, blocks]) => slideFromLayout(layout, blocks)),
   shelf: [],

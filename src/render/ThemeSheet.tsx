@@ -1,7 +1,7 @@
 import { layoutNames, layoutOf } from '../model/layouts'
 import { sampleDeck } from '../model/sample'
 import type { SlideVariant } from '../model/types'
-import { Slide } from '../render/Slide'
+import { Slide } from './Slide'
 import { ThemeContext, themes } from '../themes'
 
 const variants: SlideVariant[] = ['default', 'inverted']

@@ -15,6 +15,12 @@
       {
         "allow": ["**/*.css"]
       }
+    ],
+    "react/no-unstable-nested-components": [
+      "warn",
+      {
+        "allowAsProps": true
+      }
     ]
   },
   "ignorePatterns": ["prototypes", "dist", "dev-dist"]

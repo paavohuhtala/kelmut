@@ -1,13 +1,21 @@
 :root {
-  --ui-bg: #f4f5f6;
-  --ui-ink: #14171a;
-  --ui-muted: #5b6470;
-  --ui-accent: #1d5fd1;
-  font:
-    14px/1.4 'IBM Plex Sans',
-    sans-serif;
-  color: var(--ui-ink);
+  --ui-bg: #eef0f2;
+  --ui-surface: #ffffff;
+  --ui-line: #dde1e5;
+  --ui-text: #1b1f24;
+  --ui-muted: #667080;
+  --ui-hover: #f2f4f6;
+  --ui-accent: #0b63ce;
+  --ui-accent-soft: rgba(11, 99, 206, 0.12);
+  --ui-danger: #c62828;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  color: var(--ui-text);
   background: var(--ui-bg);
+}
+
+* {
+  box-sizing: border-box;
 }
 
 html,
@@ -17,29 +25,26 @@ body,
   margin: 0;
 }
 
-.app {
-  min-height: 100%;
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
 }
 
-.viewer-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  padding: 8px 24px;
-  background: var(--ui-bg);
+:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
 }
 
 .button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 28px;
   padding: 0 12px;
   border: 1px solid transparent;
   border-radius: 6px;
-  font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
@@ -48,16 +53,7 @@ body,
   color: #fff;
 }
 .button:focus-visible {
-  outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
-}
-
-.viewer {
-  display: grid;
-  gap: 24px;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 24px 24px;
 }
 
 .theme-sheet {

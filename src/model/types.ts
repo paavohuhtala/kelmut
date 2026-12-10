@@ -52,7 +52,7 @@ export type SlideVariant = 'default' | 'inverted'
 export type Slide = { id: string; root: LayoutNode; variant?: SlideVariant; hidden?: boolean; notes?: string }
 export type ShelfItem = { block: Block; sourceSlideId: string; sourceTitle: string }
 export type ThemeId = 'clear' | 'editorial' | 'signal'
-export type Deck = { theme: ThemeId; slides: Slide[]; shelf: ShelfItem[] }
+export type Deck = { title: string; theme: ThemeId; slides: Slide[]; shelf: ShelfItem[] }
 
 export const blockKinds: BlockKind[] = ['heading', 'text', 'image', 'quote', 'code']
 

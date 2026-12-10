@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { headingBlock, imageBlock, textBlock } from '../model/blocks'
-import { applyLayout, insertSlide, moveSlide, setSlideFields, setTheme, slideFromLayout, updateBlock } from '../model/ops'
+import { applyLayout, insertSlide, moveSlide, setSlideFields, setTheme, setTitle, slideFromLayout, updateBlock } from '../model/ops'
 import { blocksIn } from '../model/tree'
 import type { Deck } from '../model/types'
 import { richFromPlain } from '../text/richDoc'
@@ -9,6 +9,7 @@ import { DeckStore } from './deckStore'
 
 function deck(): Deck {
   return {
+    title: 'Field report',
     theme: 'editorial',
     slides: [
       slideFromLayout('title', [headingBlock('Hello'), textBlock('Subtitle')]),
@@ -55,6 +56,9 @@ describe('DeckStore', () => {
     const store = storeWith()
     const before = current(store)
     store.update((d) => setTheme(d, 'signal'))
+    store.update((d) => setTitle(d, 'Renamed'))
+    expect(current(store).title).toBe('Renamed')
+    store.undoManager.undo()
     store.update((d) => setSlideFields(d, d.slides[0].id, { hidden: true }))
     expect(current(store).theme).toBe('signal')
     store.undoManager.undo()

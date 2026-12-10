@@ -29,6 +29,8 @@ export const duplicateOf = (source: Slide): Slide => ({ ...source, id: newId('sl
 
 export const setTheme = (deck: Deck, theme: ThemeId): Deck => (deck.theme === theme ? deck : { ...deck, theme })
 
+export const setTitle = (deck: Deck, title: string): Deck => (deck.title === title ? deck : { ...deck, title })
+
 export function insertSlide(deck: Deck, index: number, slide: Slide): Deck {
   const slides = [...deck.slides]
   slides.splice(index, 0, slide)

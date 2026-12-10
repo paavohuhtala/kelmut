@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react'
-import type { LayoutNode, Size, Slide as SlideData, SlotNode, SplitNode } from '../model/types'
+import type { CSSProperties, ReactNode } from 'react'
+import { blockKindLabel, type LayoutNode, type Size, type Slide as SlideData, type SlotNode, type SplitNode } from '../model/types'
 import { useTheme } from '../themes'
 import { BlockView } from './BlockView'
 import { bleeds, childEdges, paddingFor, slideEdges, type Edges } from './edges'
+import { useEditing } from './editing'
 import './slide.css'
 
 /** One renderer for every place a slide appears. The mode decides editability, motion and interactivity. */
@@ -97,9 +98,55 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
     .filter(Boolean)
     .join(' ')
   const style = moving && block ? ({ '--morph': moving, '--morph-class': movingClass(block.kind) } as CSSProperties) : undefined
+  const content = block && <BlockView block={block} mode={mode} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />
+  if (mode === 'edit') return <EditableSlot slot={slot} className={className} content={content} />
   return (
     <div className={className} style={style} data-slot-id={slot.id} data-kind={block?.kind} data-reveal={block?.reveal || undefined}>
-      {block && <BlockView block={block} mode={mode} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />}
+      {content}
     </div>
   )
 }
+
+// An area is a focusable container that selects on focus and holds its own controls. No native element or widget role
+// fits it, so it is a plain element with a tab stop and a label.
+/* oxlint-disable jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-tabindex */
+
+/** Areas are tab stops in layout order. Focus selects, Enter goes into the content, Escape comes back out. */
+function EditableSlot({ slot, className, content }: { slot: SlotNode; className: string; content: ReactNode }) {
+  const { selectedSlotId, selectSlot } = useEditing()
+  const { block } = slot
+  const selected = slot.id === selectedSlotId
+  return (
+    <div
+      className={selected ? `${className} is-editable is-selected` : `${className} is-editable`}
+      data-slot-id={slot.id}
+      data-kind={block?.kind}
+      data-reveal={block?.reveal || undefined}
+      tabIndex={0}
+      aria-label={`${block ? blockKindLabel[block.kind] : 'Empty'} area`}
+      onMouseDown={(e) => {
+        e.stopPropagation()
+        selectSlot(slot.id)
+      }}
+      onFocus={(e) => {
+        if (e.target === e.currentTarget) selectSlot(slot.id)
+      }}
+      onKeyDownCapture={(e) => {
+        const area = e.currentTarget
+        if (e.key === 'Escape' && e.target !== area) {
+          e.preventDefault()
+          e.stopPropagation()
+          area.focus()
+        } else if (e.key === 'Enter' && e.target === area) {
+          const inner = area.querySelector<HTMLElement>('[contenteditable="true"], [contenteditable="plaintext-only"], button')
+          if (!inner) return
+          e.preventDefault()
+          inner.focus()
+        }
+      }}
+    >
+      {content}
+    </div>
+  )
+}
+/* oxlint-enable jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-tabindex */

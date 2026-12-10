@@ -1,22 +1,22 @@
 import { expect, test } from '@playwright/test'
 
-test('shows the sample deck without errors', async ({ page }) => {
+test('opens the sample deck without errors', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
   await page.goto('/')
-  await expect(page.locator('.slide')).toHaveCount(8)
-  await expect(page.getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
+  await expect(page.locator('.thumb')).toHaveCount(8)
+  await expect(page.locator('.canvas').getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
 test('keeps the deck across reloads', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.slide')).toHaveCount(8)
-  const ids = await page.locator('[data-slot-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slot-id')))
+  await expect(page.locator('.thumb')).toHaveCount(8)
+  const ids = await page.locator('.rail [data-slot-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slot-id')))
   await page.reload()
-  await expect(page.locator('.slide')).toHaveCount(8)
-  expect(await page.locator('[data-slot-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slot-id')))).toEqual(ids)
+  await expect(page.locator('.thumb')).toHaveCount(8)
+  expect(await page.locator('.rail [data-slot-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slot-id')))).toEqual(ids)
 })
 
 test('fits the sample text in every theme and variant', async ({ page }) => {

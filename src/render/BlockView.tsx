@@ -1,49 +1,115 @@
-import type { CSSProperties, ReactNode, Ref } from 'react'
-import type { Block } from '../model/types'
+import type { CSSProperties, ElementType, ReactNode, Ref } from 'react'
+import { isRich, richKindOf, type Block, type RichBlock } from '../model/types'
 import { useAssetUrl } from '../storage/assets'
+import { RichEditor } from '../text/RichEditor'
+import { useEditing } from './editing'
+import { PlainField } from './PlainField'
 import { RichText } from './RichText'
 import type { RenderMode } from './Slide'
 import { useTextFit } from './useTextFit'
 
 type Props = { block: Block; mode: RenderMode; emphasis?: boolean; subheading?: boolean }
 
-export function BlockView({ block, emphasis, subheading }: Props) {
-  const { ref, overflow } = useTextFit(block.kind === 'image' ? null : block.kind === 'code' ? block.code : block.content)
+export function BlockView(props: Props) {
+  return props.mode === 'edit' ? <EditableBlock {...props} /> : <BlockContent {...props} />
+}
+
+const placeholders: Record<RichBlock['kind'], string> = { heading: 'Heading', text: 'Text', quote: 'Quote' }
+
+/** In edit mode, rich text binds to the block's live text and plain fields save through the editor. */
+function EditableBlock(props: Props) {
+  const { fragment, undoManager, updateBlock } = useEditing()
+  const { block } = props
+  const shared = isRich(block) ? fragment(block.id) : undefined
+  return (
+    <BlockContent
+      {...props}
+      rich={(as, className, refit) =>
+        shared && isRich(block) ? (
+          <RichEditor
+            key={block.id}
+            fragment={shared}
+            undoManager={undoManager}
+            kind={richKindOf(block.kind)}
+            as={as}
+            className={className}
+            placeholder={placeholders[block.kind]}
+            onInput={refit}
+          />
+        ) : null
+      }
+      plain={(as, value, className, placeholder, onCommit) => (
+        <PlainField
+          as={as}
+          value={value}
+          className={className}
+          placeholder={placeholder}
+          onCommit={(next) => updateBlock(onCommit(next))}
+        />
+      )}
+    />
+  )
+}
+
+type Slots = {
+  /** Replaces static rich text with an editor. Returns null to keep the static text. */
+  rich?: (as: ElementType, className: string, refit: () => void) => ReactNode
+  /** Replaces a plain text value with an editable field. `onCommit` returns the changed block. */
+  plain?: (
+    as: ElementType,
+    value: string,
+    className: string | undefined,
+    placeholder: string,
+    onCommit: (value: string) => Block,
+  ) => ReactNode
+}
+
+function BlockContent({ block, emphasis, subheading, rich, plain }: Props & Slots) {
+  const { ref, overflow, fit } = useTextFit(block.kind === 'image' ? null : block.kind === 'code' ? block.code : block.content)
+  const richText = (as: ElementType, className: string) => {
+    const editor = isRich(block) && rich?.(as, className, fit)
+    if (editor) return editor
+    const Tag = as
+    return <Tag className={className}>{isRich(block) && <RichText doc={block.content} />}</Tag>
+  }
+  const plainText = (
+    as: ElementType,
+    value: string,
+    className: string | undefined,
+    placeholder: string,
+    onCommit: (value: string) => Block,
+  ) => {
+    if (plain) return plain(as, value, className, placeholder, onCommit)
+    const Tag = as
+    return value ? <Tag className={className}>{value}</Tag> : null
+  }
 
   switch (block.kind) {
-    case 'heading': {
-      const Tag = subheading ? 'h3' : emphasis ? 'h1' : 'h2'
+    case 'heading':
       return (
         <Fitted ref={ref} overflow={overflow}>
-          <Tag className="b-heading">
-            <RichText doc={block.content} />
-          </Tag>
+          {richText(subheading ? 'h3' : emphasis ? 'h1' : 'h2', 'b-heading')}
         </Fitted>
       )
-    }
     case 'text':
       return (
         <Fitted ref={ref} overflow={overflow}>
-          <div className="b-text">
-            <RichText doc={block.content} />
-          </div>
+          {richText('div', 'b-text')}
         </Fitted>
       )
     case 'quote':
       return (
         <Fitted ref={ref} overflow={overflow}>
           <blockquote className="b-quote">
-            <div className="b-quote-text">
-              <RichText doc={block.content} />
-            </div>
-            {block.attribution && <footer>{block.attribution}</footer>}
+            {richText('div', 'b-quote-text')}
+            {plainText('footer', block.attribution, undefined, 'Attribution', (attribution) => ({ ...block, attribution }))}
           </blockquote>
         </Fitted>
       )
     case 'code':
       return (
         <Fitted ref={ref} overflow={overflow} className="b-code-fit">
-          <pre className="b-code">{block.code}</pre>
+          {plainText('pre', block.code, 'b-code', 'Code', (code) => ({ ...block, code }))}
         </Fitted>
       )
     case 'image':
@@ -54,7 +120,8 @@ export function BlockView({ block, emphasis, subheading }: Props) {
             alt={block.alt}
             style={{ objectFit: block.fit ?? 'cover', objectPosition: block.anchor ?? 'center center' }}
           />
-          {block.caption !== undefined && <figcaption>{block.caption}</figcaption>}
+          {block.caption !== undefined &&
+            plainText('figcaption', block.caption, undefined, 'Caption', (caption) => ({ ...block, caption }))}
         </figure>
       )
   }

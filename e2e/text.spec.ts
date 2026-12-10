@@ -1,0 +1,87 @@
+import { expect, test, type Page } from '@playwright/test'
+import { reloadWhenSaved } from './saved'
+
+const canvas = (page: Page) => page.locator('.canvas')
+const area = (page: Page, index: number) => canvas(page).locator('.slot').nth(index)
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.thumb')).toHaveCount(8)
+})
+
+test('types into a heading, keeps it, and shows it in the rail', async ({ page }) => {
+  const heading = canvas(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })
+  await heading.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' today')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.rail').getByText('Restoring the Kallio Point light today')).toBeVisible()
+  await reloadWhenSaved(page)
+  await expect(canvas(page).getByRole('heading', { name: 'Restoring the Kallio Point light today' })).toBeVisible()
+})
+
+test('Enter goes into an area and Escape comes back out', async ({ page }) => {
+  await area(page, 0).focus()
+  await page.keyboard.press('Enter')
+  await expect(area(page, 0).locator('.ProseMirror')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(area(page, 0)).toBeFocused()
+})
+
+test('undoes typing in one step and redoes it', async ({ page }) => {
+  const subtitle = canvas(page).getByText('Field report, autumn season')
+  await subtitle.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(', 2026')
+  await expect(canvas(page).getByText('Field report, autumn season, 2026')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await expect(canvas(page).getByText('Field report, autumn season', { exact: true })).toBeVisible()
+  await page.keyboard.press('Control+Shift+z')
+  await expect(canvas(page).getByText('Field report, autumn season, 2026')).toBeVisible()
+})
+
+test('fills an empty area and builds a nested list', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await area(page, 0).getByRole('button', { name: 'Add heading' }).click()
+  await page.keyboard.type('Agenda')
+  await area(page, 1).getByRole('button', { name: 'Add text' }).click()
+  await page.keyboard.type('- One')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Two')
+  await page.keyboard.press('Tab')
+  const lists = area(page, 1).locator('ul')
+  await expect(lists).toHaveCount(2)
+  await expect(lists.nth(1).getByText('Two')).toBeVisible()
+  await expect(canvas(page).getByRole('heading', { name: 'Agenda' })).toBeVisible()
+})
+
+test('formats selected text from the keyboard and the format bar', async ({ page }) => {
+  await canvas(page).getByText('Field report, autumn season').dblclick()
+  const bar = page.getByRole('toolbar', { name: 'Text format' })
+  await expect(bar).toBeVisible()
+  await page.keyboard.press('Control+b')
+  await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(canvas(page).locator('strong')).toHaveCount(1)
+  await bar.getByRole('button', { name: 'Italic' }).click()
+  await expect(canvas(page).locator('em')).toHaveCount(1)
+})
+
+test('links selected text', async ({ page }) => {
+  await canvas(page).getByText('Field report, autumn season').dblclick()
+  await page.keyboard.press('Control+k')
+  await page.getByRole('textbox', { name: 'Link address' }).fill('https://example.com')
+  await page.keyboard.press('Enter')
+  await expect(canvas(page).locator('a[href="https://example.com"]')).toHaveCount(1)
+})
+
+test('edits a caption', async ({ page }) => {
+  await page.getByRole('button', { name: 'Slide 4' }).click()
+  const caption = canvas(page).locator('figcaption').first()
+  await caption.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' 2026')
+  await page.keyboard.press('Escape')
+  await reloadWhenSaved(page)
+  await page.getByRole('button', { name: 'Slide 4' }).click()
+  await expect(canvas(page).getByText('March, before work started 2026')).toBeVisible()
+})

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { reloadWhenSaved } from './saved'
 
 const canvasSlide = (page: Page) => page.locator('.canvas .slide')
 
@@ -27,7 +28,7 @@ test.describe('theme gallery', () => {
     await expect(canvasSlide(page)).toHaveClass(/t-clear/)
     await page.keyboard.press('Control+Shift+z')
     await expect(canvasSlide(page)).toHaveClass(/t-editorial/)
-    await page.reload()
+    await reloadWhenSaved(page)
     await expect(canvasSlide(page)).toHaveClass(/t-editorial/)
   })
 })
@@ -38,7 +39,7 @@ test('renames the deck', async ({ page }) => {
   await title.fill('Lighthouse report')
   await title.press('Enter')
   await expect(page).toHaveTitle('Lighthouse report')
-  await page.reload()
+  await reloadWhenSaved(page)
   await expect(title).toHaveValue('Lighthouse report')
 })
 

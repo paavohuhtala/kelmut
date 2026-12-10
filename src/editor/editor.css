@@ -262,3 +262,78 @@
   outline: 1px dashed var(--ui-line);
   outline-offset: 0;
 }
+
+/* Editing content */
+.slot-add {
+  display: flex;
+  gap: 2px;
+}
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.icon-button:hover:not(:disabled) {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.rich .ProseMirror,
+.plain-field {
+  outline: none;
+  cursor: text;
+}
+.rich .ProseMirror {
+  white-space: pre-wrap;
+}
+.rich.is-empty .ProseMirror > p:first-child::before {
+  content: var(--placeholder);
+  position: absolute;
+  color: var(--muted);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.b-quote .rich.is-empty .ProseMirror > p::before,
+.b-quote .rich.is-empty .ProseMirror > p::after {
+  content: none;
+}
+.plain-field.is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.format-bar {
+  position: fixed;
+  z-index: 50;
+  translate: -50% -100%;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--ui-surface);
+  box-shadow:
+    0 0 0 1px var(--ui-line),
+    0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.format-bar .icon-button[aria-pressed='true'] {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.format-bar input {
+  width: 240px;
+  height: 28px;
+  border: 0;
+  padding: 0 8px;
+  outline: none;
+  background: none;
+}

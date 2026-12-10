@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { blankLike, insertSlide, setTheme, setTitle } from '../model/ops'
+import { blankLike, editLayout, insertSlide, setTheme, setTitle, updateBlock } from '../model/ops'
+import { setBlock } from '../model/tree'
 import { sampleDeck } from '../model/sample'
 import type { Deck, ThemeId } from '../model/types'
 import { Presenter } from '../present/Presenter'
-import { EditingContext } from '../render/editing'
+import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
 import { useDeckStore } from '../store/useDeckStore'
+import { redo, undo } from '../text/undo'
 import { ThemeContext } from '../themes'
 import { DeckBar } from './DeckBar'
 import { isTyping } from './keys'
@@ -17,7 +19,7 @@ import './editor.css'
 export function EditorRoute() {
   const [deck, store] = useDeckStore('kelmut-deck', sampleDeck)
   useUndoKeys(store)
-  return deck && <Editor deck={deck} update={store.update} />
+  return deck && <Editor deck={deck} store={store} />
 }
 
 function useUndoKeys(store: DeckStore) {
@@ -26,17 +28,18 @@ function useUndoKeys(store: DeckStore) {
       const key = e.key.toLowerCase()
       if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y') || isTyping(e.target)) return
       e.preventDefault()
-      if (key === 'y' || e.shiftKey) store.undoManager.redo()
-      else store.undoManager.undo()
+      if (key === 'y' || e.shiftKey) redo(store.undoManager)
+      else undo(store.undoManager)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [store])
 }
 
-type Props = { deck: Deck; update: (op: (deck: Deck) => Deck) => void }
+type Props = { deck: Deck; store: DeckStore }
 
-function Editor({ deck, update }: Props) {
+function Editor({ deck, store }: Props) {
+  const { update } = store
   const { slides } = deck
   const [currentId, setCurrentId] = useState(slides[0].id)
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
@@ -59,7 +62,17 @@ function Editor({ deck, update }: Props) {
     return () => element?.removeEventListener('mousedown', clear)
   }, [])
 
-  const editing = useMemo(() => ({ selectedSlotId, selectSlot: setSelectedSlotId }), [selectedSlotId])
+  const editing = useMemo<Editing>(
+    () => ({
+      selectedSlotId,
+      selectSlot: setSelectedSlotId,
+      setSlotBlock: (slotId, block) => update((d) => editLayout(d, slide.id, (root) => setBlock(root, slotId, block))),
+      updateBlock: (block) => update((d) => updateBlock(d, block)),
+      fragment: store.fragment,
+      undoManager: store.undoManager,
+    }),
+    [selectedSlotId, slide.id, store, update],
+  )
 
   const selectSlide = (slideId: string) => {
     setCurrentId(slideId)

@@ -3,6 +3,7 @@ import { blockKindLabel, type LayoutNode, type Size, type Slide as SlideData, ty
 import { useTheme } from '../themes'
 import { BlockView } from './BlockView'
 import { bleeds, childEdges, paddingFor, slideEdges, type Edges } from './edges'
+import { AddContent } from './AddContent'
 import { useEditing } from './editing'
 import './slide.css'
 
@@ -145,7 +146,7 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
         }
       }}
     >
-      {content}
+      {content ?? <AddContent slot={slot} />}
     </div>
   )
 }

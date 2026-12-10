@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { reloadWhenSaved } from './saved'
 
 test('opens the sample deck without errors', async ({ page }) => {
   const errors: string[] = []
@@ -14,7 +15,7 @@ test('keeps the deck across reloads', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.thumb')).toHaveCount(8)
   const ids = await page.locator('.rail [data-slot-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slot-id')))
-  await page.reload()
+  await reloadWhenSaved(page)
   await expect(page.locator('.thumb')).toHaveCount(8)
   expect(await page.locator('.rail [data-slot-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-slot-id')))).toEqual(ids)
 })

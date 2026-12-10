@@ -1,6 +1,8 @@
+import { SquareSplitHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyLayout, blankLike, editLayout, insertSlide, setTheme, setTitle, updateBlock } from '../model/ops'
-import { setBlock } from '../model/tree'
+import { newId } from '../model/ids'
+import { findSlot, insertArea, removeArea, setBlock, setSizes, splitArea } from '../model/tree'
 import { sampleDeck } from '../model/sample'
 import type { Deck, Slide as SlideData, ThemeId } from '../model/types'
 import { Presenter } from '../present/Presenter'
@@ -14,6 +16,8 @@ import { DeckBar } from './DeckBar'
 import { isTyping } from './keys'
 import { LayoutPicker } from './LayoutPicker'
 import { Rail } from './Rail'
+import { SplitSurface } from './SplitSurface'
+import type { SplitTarget } from './splitTargets'
 import { ThemeGallery } from './ThemeGallery'
 import './editor.css'
 
@@ -47,6 +51,7 @@ function Editor({ deck, store }: Props) {
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null)
   const [previewSlide, setPreviewSlide] = useState<SlideData | null>(null)
   const [presenting, setPresenting] = useState(false)
+  const [splitting, setSplitting] = useState(false)
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
   const slide = slides.find((s) => s.id === currentId) ?? slides[0]
@@ -64,16 +69,43 @@ function Editor({ deck, store }: Props) {
     return () => element?.removeEventListener('mousedown', clear)
   }, [])
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSplitting(false)
+      else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) setSplitting((on) => !on)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const split = (target: SplitTarget) => {
+    const created = newId('s')
+    update((d) =>
+      editLayout(d, slide.id, (root) =>
+        target.kind === 'insert'
+          ? insertArea(root, target.splitId, target.index, target.likeSlotId, created)
+          : splitArea(root, target.slotId, target.dir, target.fraction, created),
+      ),
+    )
+    setSelectedSlotId(created)
+  }
+
   const editing = useMemo<Editing>(
     () => ({
       selectedSlotId,
       selectSlot: setSelectedSlotId,
       setSlotBlock: (slotId, block) => update((d) => editLayout(d, slide.id, (root) => setBlock(root, slotId, block))),
       updateBlock: (block) => update((d) => updateBlock(d, block)),
+      resizeSplit: (splitId, sizes) => update((d) => editLayout(d, slide.id, (root) => setSizes(root, splitId, sizes))),
+      clearArea: (slotId) => {
+        const hasContent = !!findSlot(slide.root, slotId)?.block
+        update((d) => editLayout(d, slide.id, (root) => (hasContent ? setBlock(root, slotId, null) : removeArea(root, slotId))))
+        if (!hasContent) setSelectedSlotId(null)
+      },
       fragment: store.fragment,
       undoManager: store.undoManager,
     }),
-    [selectedSlotId, slide.id, store, update],
+    [selectedSlotId, slide.id, slide.root, store, update],
   )
 
   const selectSlide = (slideId: string) => {
@@ -110,7 +142,7 @@ function Editor({ deck, store }: Props) {
         />
         <Rail slides={slides} currentId={slide.id} onSelect={selectSlide} onAdd={addSlide} />
         <main className="canvas" ref={canvas}>
-          <div className="canvas-slide">
+          <div className={splitting ? 'canvas-slide is-splitting' : 'canvas-slide'}>
             <div className="canvas-toolbar">
               <LayoutPicker
                 deck={deck}
@@ -122,6 +154,16 @@ function Editor({ deck, store }: Props) {
                   update((d) => applyLayout(d, slide.id, layout))
                 }}
               />
+              <button
+                type="button"
+                className="toolbar-button"
+                aria-pressed={splitting}
+                title="Split (S)"
+                onClick={() => setSplitting(!splitting)}
+              >
+                <SquareSplitHorizontal size={16} strokeWidth={1.75} aria-hidden />
+                Split
+              </button>
             </div>
             {previewSlide ? (
               <Slide slide={previewSlide} mode="preview" />
@@ -130,6 +172,7 @@ function Editor({ deck, store }: Props) {
                 <Slide slide={slide} mode="edit" />
               </EditingContext>
             )}
+            {splitting && !previewSlide && <SplitSurface onSplit={split} />}
           </div>
         </main>
       </div>

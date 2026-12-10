@@ -4,6 +4,7 @@ import { useTheme } from '../themes'
 import { BlockView } from './BlockView'
 import { bleeds, childEdges, paddingFor, slideEdges, type Edges } from './edges'
 import { AddContent } from './AddContent'
+import { Divider } from './Divider'
 import { Silhouette } from './Silhouette'
 import { useEditing } from './editing'
 import './slide.css'
@@ -69,12 +70,13 @@ function LayoutNodeView({ node, edges, ...rest }: NodeProps) {
   // Flex grow values that sum below 1 leave space unfilled, so ratios are normalised.
   const total = node.children.reduce((sum, _, i) => sum + numeric(node.sizes[i] ?? 1), 0) || 1
   return (
-    <div className={`l-split l-${node.dir}`}>
+    <div className={`l-split l-${node.dir}`} data-split-id={node.id} data-dir={node.dir}>
       {node.children.map((child, i) => {
         const inner = childEdges(node, edges, i)
         return (
           <div key={child.id} className="l-cell" style={flexFor(node.sizes[i] ?? 1, total, child, inner, node.dir)}>
             <LayoutNodeView node={child} edges={inner} {...rest} />
+            {rest.mode === 'edit' && i < node.children.length - 1 && <Divider split={node} index={i} />}
           </div>
         )
       })}
@@ -120,7 +122,7 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
 
 /** Areas are tab stops in layout order. Focus selects, Enter goes into the content, Escape comes back out. */
 function EditableSlot({ slot, className, content }: { slot: SlotNode; className: string; content: ReactNode }) {
-  const { selectedSlotId, selectSlot } = useEditing()
+  const { selectedSlotId, selectSlot, clearArea } = useEditing()
   const { block } = slot
   const selected = slot.id === selectedSlotId
   return (
@@ -144,6 +146,9 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
           e.preventDefault()
           e.stopPropagation()
           area.focus()
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === area) {
+          e.preventDefault()
+          clearArea(slot.id)
         } else if (e.key === 'Enter' && e.target === area) {
           const inner = area.querySelector<HTMLElement>('[contenteditable="true"], [contenteditable="plaintext-only"], button')
           if (!inner) return

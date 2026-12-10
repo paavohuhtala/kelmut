@@ -398,3 +398,97 @@
   background: var(--ui-danger);
   color: white;
 }
+
+/* Dividers */
+.divider {
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+}
+.divider-row {
+  top: 0;
+  bottom: 0;
+  right: -6px;
+  width: 12px;
+  cursor: col-resize;
+}
+.divider-col {
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 12px;
+  cursor: row-resize;
+}
+.divider::after {
+  content: '';
+  position: absolute;
+  background: var(--ui-accent);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.divider-row::after {
+  inset: 0 5px;
+}
+.divider-col::after {
+  inset: 5px 0;
+}
+[data-mode='edit']:hover .divider::after {
+  opacity: 0.2;
+}
+[data-mode='edit'] .divider:hover::after,
+.divider.is-dragging::after,
+.divider:focus-visible::after {
+  opacity: 1;
+}
+.divider:focus {
+  outline: none;
+}
+.divider-label,
+.split-line-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--ui-accent);
+  color: white;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Split mode */
+.toolbar-button[aria-pressed='true'] {
+  background: var(--ui-accent);
+  color: white;
+}
+.split-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: crosshair;
+}
+.canvas-slide.is-splitting .divider {
+  display: none;
+}
+.split-line {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ui-accent);
+}
+.split-line.is-cut {
+  background: repeating-linear-gradient(45deg, var(--ui-accent) 0 6px, transparent 6px 9px);
+}
+.split-line-label {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .divider::after {
+    transition: none;
+  }
+}

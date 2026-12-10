@@ -58,6 +58,8 @@ test('selects areas by click and by Tab', async ({ page }) => {
   await areas.nth(1).click()
   await expect(areas.nth(1)).toHaveClass(/is-selected/)
   await page.keyboard.press('Tab')
+  await expect(page.locator('.canvas').getByRole('separator', { name: 'Resize areas' })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(areas.nth(2)).toBeFocused()
   await expect(areas.nth(2)).toHaveClass(/is-selected/)
   await expect(areas.nth(1)).not.toHaveClass(/is-selected/)

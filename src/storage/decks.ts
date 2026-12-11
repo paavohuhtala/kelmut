@@ -1,8 +1,11 @@
 import { IndexeddbPersistence } from 'y-indexeddb'
+import * as Y from 'yjs'
 import { newId } from '../model/ids'
 import { sampleDeck } from '../model/sample'
 import type { Deck, Slide, ThemeId } from '../model/types'
 import { DeckStore } from '../store/deckStore'
+import { getAsset, isAssetRef, putAsset } from './assets'
+import { imageSources, packDeck, unpackDeck, type DeckFile } from './deckFile'
 
 /** What the home screen shows of a deck without opening it. */
 export type DeckEntry = { id: string; docName: string; title: string; theme: ThemeId; cover: Slide | null; updated: number }
@@ -93,4 +96,33 @@ export async function listDecks() {
 export const getDeck = async (id: string) => {
   await ensureDecks()
   return run<DeckEntry | undefined>('readonly', (s) => s.get(id))
+}
+
+/** A deck as a `.kelmut` file, with the images it uses. */
+export async function exportDeck(entry: DeckEntry): Promise<Blob> {
+  const saved = await withDocument(entry.docName, (store) => ({ deck: store.getSnapshot(), update: Y.encodeStateAsUpdate(store.doc) }))
+  if (!saved.deck) throw new Error('The deck has no content.')
+  const assets: DeckFile['assets'] = new Map()
+  for (const src of imageSources(saved.deck)) {
+    const blob = isAssetRef(src) ? await getAsset(src) : undefined
+    if (blob) assets.set(src.slice(src.indexOf(':') + 1), { type: blob.type, bytes: new Uint8Array(await blob.arrayBuffer()) })
+  }
+  return new Blob([packDeck({ deck: saved.deck, update: saved.update, assets }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
+}
+
+/** Adds a deck from a `.kelmut` file as a new deck. Throws `DeckFileError` for files that aren't decks. */
+export async function importDeck(file: Blob): Promise<DeckEntry> {
+  const { deck, update, assets } = unpackDeck(new Uint8Array(await file.arrayBuffer()))
+  // Hashes are worked out again on the way in, so a damaged image can't take another image's place.
+  for (const { type, bytes } of assets.values()) await putAsset(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }))
+  const id = newId('deck')
+  const docName = `kelmut-deck-${id}`
+  const imported = await withDocument(docName, (store) => {
+    Y.applyUpdate(store.doc, update)
+    if (store.isEmpty) store.seed(deck)
+    return store.getSnapshot() ?? deck
+  })
+  const entry = entryOf(id, docName, imported)
+  await saveEntry(entry)
+  return entry
 }

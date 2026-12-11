@@ -1,10 +1,12 @@
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ContextMenu, menuPoint, type Point } from '../editor/ContextMenu'
 import { blankDeck } from '../model/ops'
 import { Slide } from '../render/Slide'
 import { openDeck } from '../route'
-import { createDeck, deleteDeck, listDecks, type DeckEntry } from '../storage/decks'
+import { DeckFileError } from '../storage/deckFile'
+import { createDeck, deleteDeck, importDeck, listDecks, type DeckEntry } from '../storage/decks'
+import { downloadDeck } from '../storage/saveFile'
 import { ThemeContext } from '../themes'
 import './home.css'
 
@@ -20,12 +22,20 @@ function editedAt(updated: number) {
 
 const titleOf = (entry: DeckEntry) => entry.title || 'Untitled deck'
 
+function importMessage(name: string, error: unknown) {
+  if (error instanceof DeckFileError && error.message.startsWith('Unsupported version'))
+    return `Couldn't open “${name}”. It comes from a newer version of Kelmut.`
+  return `Couldn't open “${name}”. Choose a .kelmut file exported from Kelmut.`
+}
+
 const newDeck = async () => openDeck((await createDeck(blankDeck())).id)
 
 export function Home() {
   const [decks, setDecks] = useState<DeckEntry[] | null>(null)
   const [menu, setMenu] = useState<(Point & { entry: DeckEntry }) | null>(null)
   const [deleting, setDeleting] = useState<DeckEntry | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     document.title = 'Decks'
@@ -36,6 +46,19 @@ export function Home() {
     }
   }, [])
 
+  const importFiles = async (files: FileList) => {
+    setImportError(null)
+    for (const file of Array.from(files)) {
+      try {
+        const entry = await importDeck(file)
+        setDecks((current) => [entry, ...(current ?? [])])
+      } catch (error) {
+        setImportError(importMessage(file.name, error))
+        return
+      }
+    }
+  }
+
   const remove = async (entry: DeckEntry) => {
     await deleteDeck(entry)
     setDecks((current) => current?.filter((d) => d.id !== entry.id) ?? null)
@@ -45,11 +68,34 @@ export function Home() {
     <div className="home">
       <header className="home-bar">
         <h1>Decks</h1>
-        <button type="button" className="button is-primary" onClick={() => void newDeck()}>
-          <Plus size={14} strokeWidth={2} aria-hidden />
-          New deck
-        </button>
+        <div className="home-actions">
+          <button type="button" className="button" onClick={() => fileInput.current?.click()}>
+            <Upload size={14} strokeWidth={2} aria-hidden />
+            Import
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".kelmut"
+            multiple
+            hidden
+            aria-label="Import decks"
+            onChange={(e) => {
+              if (e.target.files) void importFiles(e.target.files)
+              e.target.value = ''
+            }}
+          />
+          <button type="button" className="button is-primary" onClick={() => void newDeck()}>
+            <Plus size={14} strokeWidth={2} aria-hidden />
+            New deck
+          </button>
+        </div>
       </header>
+      {importError && (
+        <p className="home-error" role="alert">
+          {importError}
+        </p>
+      )}
       {decks && (
         <ul className="deck-grid">
           {decks.map((entry) => (
@@ -88,7 +134,10 @@ export function Home() {
         <ContextMenu
           at={menu}
           groups={[
-            [{ label: 'Open', onSelect: () => openDeck(menu.entry.id) }],
+            [
+              { label: 'Open', onSelect: () => openDeck(menu.entry.id) },
+              { label: 'Export', onSelect: () => void downloadDeck(menu.entry) },
+            ],
             [{ label: 'Delete', shortcut: 'Del', onSelect: () => setDeleting(menu.entry) }],
           ]}
           onClose={() => setMenu(null)}
@@ -106,7 +155,7 @@ function ConfirmDelete({ entry, onConfirm, onClose }: { entry: DeckEntry; onConf
   return (
     <dialog ref={dialog} className="confirm" aria-labelledby="confirm-title" onClose={onClose}>
       <h2 id="confirm-title">Delete “{titleOf(entry)}”?</h2>
-      <p>The deck and its slides can't be restored.</p>
+      <p>You can't undo this.</p>
       <form method="dialog" className="confirm-actions">
         <button type="submit" className="button" autoFocus>
           Cancel

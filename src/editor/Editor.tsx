@@ -56,6 +56,7 @@ import type { DeckStore } from '../store/deckStore'
 import { useDeckStore } from '../store/useDeckStore'
 import { entryOf, saveEntry, type DeckEntry } from '../storage/decks'
 import { readImageFile } from '../storage/pickImage'
+import { downloadDeck } from '../storage/saveFile'
 import { hasFormatting } from '../text/richDoc'
 import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
@@ -105,7 +106,7 @@ export function EditorRoute({ entry }: { entry: DeckEntry }) {
   const [deck, store] = useDeckStore(entry.docName, blankDeck)
   useUndoKeys(store)
   useDeckEntry(entry, deck)
-  return deck && <Editor deck={deck} store={store} onHome={() => goHome(entry.id)} />
+  return deck && <Editor deck={deck} store={store} onHome={() => goHome(entry.id)} onExport={() => void downloadDeck(entry)} />
 }
 
 /** Keeps the home screen's copy of the title, theme and first slide current. Opening a deck changes nothing. */
@@ -132,9 +133,9 @@ function useUndoKeys(store: DeckStore) {
   }, [store])
 }
 
-type Props = { deck: Deck; store: DeckStore; onHome: () => void }
+type Props = { deck: Deck; store: DeckStore; onHome: () => void; onExport: () => void }
 
-function Editor({ deck, store, onHome }: Props) {
+function Editor({ deck, store, onHome, onExport }: Props) {
   const { update } = store
   const { slides } = deck
   const [currentId, setCurrentId] = useState(slides[0].id)
@@ -543,6 +544,7 @@ function Editor({ deck, store, onHome }: Props) {
       <div className={settingsOpen ? 'editor has-settings' : 'editor'}>
         <DeckBar
           onHome={onHome}
+          onExport={onExport}
           title={deck.title}
           onTitle={(title) => update((d) => setTitle(d, title))}
           theme={

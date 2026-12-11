@@ -1,9 +1,16 @@
-import { ArrowLeft, Play } from 'lucide-react'
+import { ArrowLeft, Download, Play } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-type Props = { onHome: () => void; title: string; onTitle: (title: string) => void; theme: ReactNode; onPresent: () => void }
+type Props = {
+  onHome: () => void
+  title: string
+  onTitle: (title: string) => void
+  theme: ReactNode
+  onExport: () => void
+  onPresent: () => void
+}
 
-export function DeckBar({ onHome, title, onTitle, theme, onPresent }: Props) {
+export function DeckBar({ onHome, title, onTitle, theme, onExport, onPresent }: Props) {
   return (
     <header className="deck-bar">
       <button type="button" className="icon-button" aria-label="Decks" title="Decks" onClick={onHome}>
@@ -11,6 +18,10 @@ export function DeckBar({ onHome, title, onTitle, theme, onPresent }: Props) {
       </button>
       <TitleField key={title} value={title} onCommit={onTitle} />
       <div className="deck-bar-actions">
+        <button type="button" className="toolbar-button" onClick={onExport}>
+          <Download size={16} strokeWidth={1.75} aria-hidden />
+          Export
+        </button>
         {theme}
         <button type="button" className="button is-primary" onClick={onPresent}>
           <Play size={14} strokeWidth={2} aria-hidden />

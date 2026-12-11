@@ -34,15 +34,15 @@ export async function putAsset(blob: Blob) {
   return PREFIX + hash
 }
 
+export const getAsset = (src: string) => run<Blob | undefined>('readonly', (s) => s.get(src.slice(PREFIX.length)))
+
 // Object URLs keep their blob in memory, so each is released once nothing shows it.
 const urls = new Map<string, { url: Promise<string>; users: number }>()
 
 function acquire(src: string) {
   let entry = urls.get(src)
   if (!entry) {
-    const url = run<Blob | undefined>('readonly', (s) => s.get(src.slice(PREFIX.length))).then((blob) =>
-      blob ? URL.createObjectURL(blob) : '',
-    )
+    const url = getAsset(src).then((blob) => (blob ? URL.createObjectURL(blob) : ''))
     entry = { url, users: 0 }
     urls.set(src, entry)
   }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSample } from './open'
 
 const areas = (page: Page) => page.locator('.canvas-slide .slot')
 const panel = (page: Page) => page.locator('.panel')
@@ -10,7 +11,7 @@ async function switchLayout(page: Page, from: string, to: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await openSample(page)
   await expect(page.locator('.thumb')).toHaveCount(8)
 })
 

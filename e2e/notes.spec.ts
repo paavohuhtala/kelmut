@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { reloadWhenSaved } from './saved'
+import { openSample } from './open'
 
 const notesTab = (page: Page) => page.getByRole('tab', { name: 'Speaker notes' })
 const notes = (page: Page) => page.getByRole('textbox', { name: 'Speaker notes' })
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await openSample(page)
   await expect(page.locator('.thumb')).toHaveCount(8)
 })
 

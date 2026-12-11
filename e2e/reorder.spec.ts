@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSample } from './open'
 
 const areas = (page: Page) => page.locator('.canvas-slide .slot')
 const thumbs = (page: Page) => page.locator('.thumb')
@@ -6,7 +7,7 @@ const content = (page: Page, n: number) => thumbs(page).nth(n).locator('.thumb-s
 const menuItem = (page: Page, name: string) => page.getByRole('menu').getByRole('menuitem', { name })
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await openSample(page)
   await expect(thumbs(page)).toHaveCount(8)
 })
 

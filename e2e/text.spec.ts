@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { reloadWhenSaved } from './saved'
+import { openSample } from './open'
 
 const canvas = (page: Page) => page.locator('.canvas')
 const area = (page: Page, index: number) => canvas(page).locator('.slot').nth(index)
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await openSample(page)
   await expect(page.locator('.thumb')).toHaveCount(8)
 })
 

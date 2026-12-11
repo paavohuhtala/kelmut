@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSample } from './open'
 
 const areas = (page: Page) => page.locator('.canvas-slide .slot')
 const shelf = (page: Page) => page.getByRole('tabpanel', { name: 'Shelf' })
@@ -20,7 +21,7 @@ async function pasteImage(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await openSample(page)
   await expect(page.locator('.thumb')).toHaveCount(8)
 })
 

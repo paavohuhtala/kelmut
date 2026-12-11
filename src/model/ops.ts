@@ -19,6 +19,8 @@ export const slideFromLayout = (layout: LayoutId, blocks: Block[] = []): Slide =
 })
 
 /** The same arrangement and colours, with every area empty. */
+export const blankDeck = (): Deck => ({ title: '', theme: 'clear', slides: [slideFromLayout('title')], shelf: [] })
+
 export const blankLike = (source: Slide): Slide => ({
   id: newId('slide'),
   root: cloneTree(source.root, false),

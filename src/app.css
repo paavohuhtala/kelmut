@@ -52,6 +52,10 @@ textarea {
   background: var(--ui-accent);
   color: #fff;
 }
+.button.is-danger {
+  background: var(--ui-danger);
+  color: #fff;
+}
 .button:focus-visible {
   outline-offset: 2px;
 }
@@ -88,4 +92,14 @@ textarea {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Opening a deck grows its card into the editor's slide, and going back shrinks it again. */
+::view-transition-group(deck) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
 }

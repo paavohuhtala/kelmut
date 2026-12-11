@@ -4,6 +4,7 @@ import { imageBlock } from '../model/blocks'
 import {
   addContent,
   applyLayout,
+  blankDeck,
   blankLike,
   deleteSlide,
   discardFromShelf,
@@ -37,7 +38,6 @@ import {
   swapNeighbour,
 } from '../model/tree'
 import { layoutIds, layoutNames, layoutOf, type LayoutId } from '../model/layouts'
-import { sampleDeck } from '../model/sample'
 import {
   canBleed,
   isRich,
@@ -54,10 +54,12 @@ import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
 import { useDeckStore } from '../store/useDeckStore'
+import { entryOf, saveEntry, type DeckEntry } from '../storage/decks'
 import { readImageFile } from '../storage/pickImage'
 import { hasFormatting } from '../text/richDoc'
 import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
+import { goHome } from '../route'
 import { ThemeContext, themes } from '../themes'
 import { CommandPalette, type CommandGroup } from './CommandPalette'
 import { clipFormats, loneImageTypes, readClip, readClipboard, writeClipboard, type Clip } from './clipboard'
@@ -99,10 +101,21 @@ function swapToNeighbour(
   focusArea(target.id)
 }
 
-export function EditorRoute() {
-  const [deck, store] = useDeckStore('kelmut-deck', sampleDeck)
+export function EditorRoute({ entry }: { entry: DeckEntry }) {
+  const [deck, store] = useDeckStore(entry.docName, blankDeck)
   useUndoKeys(store)
-  return deck && <Editor deck={deck} store={store} />
+  useDeckEntry(entry, deck)
+  return deck && <Editor deck={deck} store={store} onHome={() => goHome(entry.id)} />
+}
+
+/** Keeps the home screen's copy of the title, theme and first slide current. Opening a deck changes nothing. */
+function useDeckEntry(entry: DeckEntry, deck: Deck | null) {
+  const opened = useRef<Deck | null>(null)
+  useEffect(() => {
+    if (!deck) return
+    opened.current ??= deck
+    if (deck !== opened.current) void saveEntry(entryOf(entry.id, entry.docName, deck))
+  }, [deck, entry])
 }
 
 function useUndoKeys(store: DeckStore) {
@@ -119,9 +132,9 @@ function useUndoKeys(store: DeckStore) {
   }, [store])
 }
 
-type Props = { deck: Deck; store: DeckStore }
+type Props = { deck: Deck; store: DeckStore; onHome: () => void }
 
-function Editor({ deck, store }: Props) {
+function Editor({ deck, store, onHome }: Props) {
   const { update } = store
   const { slides } = deck
   const [currentId, setCurrentId] = useState(slides[0].id)
@@ -529,6 +542,7 @@ function Editor({ deck, store }: Props) {
     <ThemeContext value={previewTheme ?? deck.theme}>
       <div className={settingsOpen ? 'editor has-settings' : 'editor'}>
         <DeckBar
+          onHome={onHome}
           title={deck.title}
           onTitle={(title) => update((d) => setTitle(d, title))}
           theme={

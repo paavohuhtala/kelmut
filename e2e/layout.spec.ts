@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSample } from './open'
 
 const canvasFrame = (page: Page) => page.locator('.canvas-slide > .slide-frame')
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await openSample(page)
   await expect(page.locator('.thumb')).toHaveCount(8)
 })
 

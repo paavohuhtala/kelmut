@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSample } from './open'
 
 const presenter = (page: Page) => page.locator('.presenter')
 const current = (page: Page) => presenter(page).locator('.slide')
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/')
+  await openSample(page)
   await page.getByRole('button', { name: 'Present' }).click()
   await expect(presenter(page)).toBeVisible()
 })

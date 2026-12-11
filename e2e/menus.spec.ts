@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSample } from './open'
 
 const areas = (page: Page) => page.locator('.canvas-slide .slot')
 const menu = (page: Page) => page.getByRole('menu')
 const item = (page: Page, name: string) => menu(page).getByRole('menuitem', { name })
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await openSample(page)
   await expect(page.locator('.thumb')).toHaveCount(8)
 })
 

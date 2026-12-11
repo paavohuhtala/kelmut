@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import { initProseMirrorDoc, ySyncPlugin } from 'y-prosemirror'
 import type { UndoManager, XmlFragment } from 'yjs'
 import { listBindings, mergeAdjacentLists } from './listCommands'
+import { pastePlugin } from './paste'
 import type { RichKind } from './richDoc'
 import { schemaFor } from './schema'
 import { redo, undo, undoSelection } from './undo'
@@ -50,7 +51,11 @@ function plugins(
   openLink: () => void,
 ): Plugin[] {
   const { strong, em, code } = schema.marks
-  const sync = [ySyncPlugin(fragment, { mapping } as Parameters<typeof ySyncPlugin>[1]), undoSelection(undoManager)]
+  const sync = [
+    ySyncPlugin(fragment, { mapping } as Parameters<typeof ySyncPlugin>[1]),
+    undoSelection(undoManager),
+    pastePlugin(schema, kind),
+  ]
   const shared: Record<string, Command> = {
     'Mod-z': () => (undo(undoManager), true),
     'Mod-y': () => (redo(undoManager), true),

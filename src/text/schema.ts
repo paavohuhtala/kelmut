@@ -1,17 +1,23 @@
 import { Schema, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 import type { RichKind } from './richDoc'
 
+// Google Docs wraps a whole copy in <b style="font-weight: normal">, which isn't bold.
+const unlessNormalWeight = (dom: HTMLElement) => dom.style.fontWeight !== 'normal' && null
+
 const marks: Record<string, MarkSpec> = {
   strong: {
     parseDOM: [
-      { tag: 'strong' },
-      { tag: 'b' },
+      { tag: 'strong', getAttrs: unlessNormalWeight },
+      { tag: 'b', getAttrs: unlessNormalWeight },
       { style: 'font-weight', getAttrs: (value) => /^(bold|bolder|[6-9]00)$/.test(value) && null },
     ],
     toDOM: () => ['strong', 0],
   },
   em: { parseDOM: [{ tag: 'em' }, { tag: 'i' }, { style: 'font-style=italic' }], toDOM: () => ['em', 0] },
-  code: { parseDOM: [{ tag: 'code' }], toDOM: () => ['code', 0] },
+  code: {
+    parseDOM: [{ tag: 'code' }, { style: 'font-family', getAttrs: (value) => /mono|courier|consolas|menlo/i.test(value) && null }],
+    toDOM: () => ['code', 0],
+  },
   link: {
     attrs: { href: {} },
     inclusive: false,

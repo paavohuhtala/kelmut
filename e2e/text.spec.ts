@@ -86,3 +86,43 @@ test('edits a caption', async ({ page }) => {
   await page.getByRole('button', { name: 'Slide 4' }).click()
   await expect(canvas(page).getByText('March, before work started 2026')).toBeVisible()
 })
+
+async function pasteInto(page: Page, data: Record<string, string>) {
+  await page.evaluate((entries) => {
+    const transfer = new DataTransfer()
+    for (const [type, value] of Object.entries(entries)) transfer.setData(type, value)
+    document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }))
+  }, data)
+}
+
+const googleDocs =
+  '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1">' +
+  '<h2 style="font-size:20pt;color:#c00"><span style="font-family:Georgia">Plan</span></h2>' +
+  '<p dir="ltr"><span style="font-weight:700">Bold</span><span>&nbsp;then </span><span style="font-family:\'Courier New\'">code</span></p>' +
+  '<br><p><span style="font-style:italic">Last</span></p></b>'
+
+test('pastes from a document as plain paragraphs in the theme', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await area(page, 1).getByRole('button', { name: 'Add text' }).click()
+  await pasteInto(page, { 'text/html': googleDocs, 'text/plain': 'Plan\nBold then code\nLast' })
+  const text = area(page, 1).locator('.ProseMirror')
+  await expect(text.locator('p')).toHaveText(['Plan', 'Bold then code', 'Last'])
+  await expect(text.locator('strong')).toHaveText(['Bold'])
+  await expect(text.locator('code')).toHaveText(['code'])
+  await expect(text.locator('em')).toHaveText(['Last'])
+  await expect(text.locator('[style], h2, span')).toHaveCount(0)
+})
+
+test('pastes several lines into a heading as one line', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await area(page, 0).getByRole('button', { name: 'Add heading' }).click()
+  await pasteInto(page, { 'text/html': '<p>Big</p><p>news</p>', 'text/plain': 'Big\nnews' })
+  await expect(canvas(page).getByRole('heading', { name: 'Big news' })).toBeVisible()
+})
+
+test('pastes plain text lists as lists', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await area(page, 1).getByRole('button', { name: 'Add text' }).click()
+  await pasteInto(page, { 'text/plain': 'Bring\n- rope\n- lamp' })
+  await expect(area(page, 1).locator('li')).toHaveText(['rope', 'lamp'])
+})

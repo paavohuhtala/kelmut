@@ -44,6 +44,8 @@ import { isTyping } from './keys'
 import { LayoutPicker } from './LayoutPicker'
 import { Rail } from './Rail'
 import { SettingsPanel } from './SettingsPanel'
+import { BottomPanel, type PanelState } from './BottomPanel'
+import { DraftTextarea } from './DraftTextarea'
 import { Shelf } from './Shelf'
 import { SplitSurface } from './SplitSurface'
 import type { SplitTarget } from './splitTargets'
@@ -82,7 +84,7 @@ function Editor({ deck, store }: Props) {
   const [presenting, setPresenting] = useState(false)
   const [splitting, setSplitting] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(true)
-  const [shelfOpen, setShelfOpen] = useState(false)
+  const [panel, setPanel] = useState<PanelState>({ open: false, tab: 'shelf' })
   const [drag, setDrag] = useState<Drag | null>(null)
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
@@ -220,7 +222,7 @@ function Editor({ deck, store }: Props) {
                 onPick={(layout) => {
                   setPreviewSlide(null)
                   setSelectedSlotId(null)
-                  if (displacesContent(slide, layout)) setShelfOpen(true)
+                  if (displacesContent(slide, layout)) setPanel({ open: true, tab: 'shelf' })
                   update((d) => applyLayout(d, slide.id, layout))
                 }}
               />
@@ -255,21 +257,31 @@ function Editor({ deck, store }: Props) {
             {splitting && !previewSlide && <SplitSurface onSplit={split} />}
           </div>
         </main>
-        <Shelf
-          items={deck.shelf}
-          open={shelfOpen}
-          onOpenChange={setShelfOpen}
-          drag={drag}
-          onDrag={setDrag}
-          onShelve={(slotId) => {
-            update((d) => moveToShelf(d, slide.id, slotId))
+        <BottomPanel
+          state={panel}
+          onState={setPanel}
+          shelfCount={deck.shelf.length}
+          accepting={drag?.kind === 'area'}
+          onDrop={() => {
+            if (drag?.kind === 'area') update((d) => moveToShelf(d, slide.id, drag.slotId))
             setDrag(null)
-            setShelfOpen(true)
+            setPanel({ open: true, tab: 'shelf' })
           }}
-          canPlace={(item) => !!placeTarget(item)}
-          onPlace={placeShelfItem}
-          onDiscard={(item) => update((d) => discardFromShelf(d, item.block.id))}
-        />
+        >
+          {(tab) =>
+            tab === 'shelf' ? (
+              <Shelf
+                items={deck.shelf}
+                onDrag={setDrag}
+                canPlace={(item) => !!placeTarget(item)}
+                onPlace={placeShelfItem}
+                onDiscard={(item) => update((d) => discardFromShelf(d, item.block.id))}
+              />
+            ) : (
+              <SpeakerNotes key={slide.id} slide={slide} onCommit={(notes) => update((d) => setSlideFields(d, slide.id, { notes }))} />
+            )
+          }
+        </BottomPanel>
         {settingsOpen && (
           <SettingsPanel
             slide={slide}
@@ -296,5 +308,17 @@ function Editor({ deck, store }: Props) {
         </ThemeContext>
       )}
     </ThemeContext>
+  )
+}
+
+function SpeakerNotes({ slide, onCommit }: { slide: SlideData; onCommit: (notes: string) => void }) {
+  return (
+    <DraftTextarea
+      className="notes"
+      aria-label="Speaker notes"
+      placeholder="What to say on this slide"
+      value={slide.notes ?? ''}
+      onCommit={onCommit}
+    />
   )
 }

@@ -538,7 +538,7 @@
   color: var(--ui-muted);
   font-size: 12px;
 }
-label.field .field-label {
+div.field > .field-label {
   margin-bottom: 0;
 }
 .check {
@@ -653,8 +653,8 @@ label.field .field-label {
   box-shadow: 0 0 0 4px var(--ui-accent-soft);
 }
 
-/* Shelf */
-.shelf {
+/* Panel under the canvas */
+.panel {
   grid-area: shelf;
   display: flex;
   flex-direction: column;
@@ -668,34 +668,80 @@ label.field .field-label {
     background-color 120ms,
     outline-color 120ms;
 }
-/* A fixed open height, so the first item arriving or the last one leaving doesn't move the slide. */
-.shelf.is-open {
+/* A fixed open height, so the panel's content never moves the slide. */
+.panel.is-open {
   height: 148px;
   padding-bottom: 12px;
 }
-.shelf.is-drop-ready {
+.panel.is-drop-ready {
   outline-color: var(--ui-accent);
 }
-.shelf.is-drop-target {
+.panel.is-drop-target {
   outline-style: solid;
   background: var(--ui-accent-soft);
 }
-.shelf-header {
+.panel-header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 36px;
+}
+.panel-tabs {
+  display: flex;
+  gap: 16px;
+  height: 100%;
+}
+.panel-tab {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  height: 100%;
   padding: 0;
   border: 0;
+  border-bottom: 2px solid transparent;
   background: none;
-  color: var(--ui-text);
-  font-weight: 600;
+  color: var(--ui-muted);
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
-.shelf-count {
+.panel-tab:hover,
+.panel-tab[aria-selected='true'] {
+  color: var(--ui-text);
+}
+.panel-tab[aria-selected='true'] {
+  border-bottom-color: var(--ui-text);
+}
+.panel.is-drop-ready .panel-tab:first-child {
+  color: var(--ui-accent);
+}
+.panel-count {
   color: var(--ui-muted);
   font-weight: 400;
+}
+.panel-toggle {
+  margin-left: auto;
+}
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.notes {
+  flex: 1;
+  resize: none;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+  background: var(--ui-bg);
+  font: inherit;
+  line-height: 1.45;
+  color: inherit;
+}
+.notes:focus {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -1px;
 }
 .shelf-empty {
   margin: 0;
@@ -788,7 +834,7 @@ label.field .field-label {
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  .shelf {
+  .panel {
     transition: none;
   }
 }

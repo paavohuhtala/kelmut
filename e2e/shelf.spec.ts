@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const areas = (page: Page) => page.locator('.canvas-slide .slot')
-const shelf = (page: Page) => page.getByRole('region', { name: 'Shelf' })
+const panel = (page: Page) => page.locator('.panel')
+const shelf = (page: Page) => page.getByRole('tabpanel', { name: 'Shelf' })
 
 async function switchLayout(page: Page, from: string, to: string) {
   await page.getByRole('button', { name: `Layout, ${from}` }).click()
@@ -27,7 +28,7 @@ test('places a shelved item in the selected area, swapping what was there onto t
   await page.getByRole('button', { name: 'Slide 2' }).click()
   const image = areas(page).nth(2)
   await image.hover()
-  await image.locator('.drag-handle').dragTo(shelf(page))
+  await image.locator('.drag-handle').dragTo(panel(page))
   await areas(page).nth(1).click()
   await shelf(page).getByRole('button', { name: 'Place Lighthouse on a rocky islet at dusk' }).click()
   await expect(areas(page).nth(1)).toHaveAccessibleName('Image area')
@@ -38,7 +39,7 @@ test('shelves an area by dragging its handle, and drags it back', async ({ page 
   await page.getByRole('button', { name: 'Slide 2' }).click()
   const image = areas(page).nth(2)
   await image.hover()
-  await image.locator('.drag-handle').dragTo(shelf(page))
+  await image.locator('.drag-handle').dragTo(panel(page))
   await expect(image).toHaveAccessibleName('Empty area')
   const item = shelf(page).getByRole('button', { name: 'Place Lighthouse on a rocky islet at dusk' })
   await expect(item).toBeVisible()
@@ -61,7 +62,7 @@ test('drops a shelved item on a slide in the rail', async ({ page }) => {
   await page.getByRole('button', { name: 'Slide 2' }).click()
   const image = areas(page).nth(2)
   await image.hover()
-  await image.locator('.drag-handle').dragTo(shelf(page))
+  await image.locator('.drag-handle').dragTo(panel(page))
   await page.getByRole('button', { name: 'New slide' }).click()
   await shelf(page)
     .getByRole('button', { name: /^Place Lighthouse/ })
@@ -75,8 +76,8 @@ test('deletes a shelved item without moving the slide', async ({ page }) => {
   const slideTop = async () => (await page.locator('.canvas-slide').boundingBox())?.y
   const withItem = await slideTop()
   const card = await shelf(page).locator('.shelf-card').boundingBox()
-  const panel = await shelf(page).boundingBox()
-  expect(card && panel && card.y + card.height).toBeLessThanOrEqual((panel?.y ?? 0) + (panel?.height ?? 0))
+  const box = await panel(page).boundingBox()
+  expect(card && box && card.y + card.height).toBeLessThanOrEqual((box?.y ?? 0) + (box?.height ?? 0))
   await shelf(page).getByRole('button', { name: 'Delete' }).click()
   await expect(shelf(page).getByRole('button', { name: /^Place / })).toHaveCount(0)
   expect(await slideTop()).toBe(withItem)

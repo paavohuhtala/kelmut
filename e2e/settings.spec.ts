@@ -49,3 +49,13 @@ test('closes from the toolbar', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(settings(page)).toHaveCount(0)
 })
+
+test('shows undone alt text', async ({ page }) => {
+  await page.getByRole('button', { name: 'Slide 2' }).click()
+  await areas(page).nth(2).click()
+  const alt = settings(page).getByRole('textbox', { name: 'Alt text' })
+  await alt.fill('Red and white lighthouse')
+  await page.getByRole('heading', { name: 'Image' }).click()
+  await page.keyboard.press('Control+z')
+  await expect(alt).toHaveValue('Lighthouse on a rocky islet at dusk')
+})

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import {
   blockKindLabel,
   canBleed,
@@ -10,6 +10,7 @@ import {
   type SlideVariant,
   type SlotNode,
 } from '../model/types'
+import { DraftTextarea } from './DraftTextarea'
 
 type Props = {
   slide: Slide
@@ -77,7 +78,7 @@ function AreaSettings({ slot, onBlock, onEdge, onAlign }: Omit<Props, 'slide' | 
           onChange={(on) => onBlock({ ...block, caption: on ? (block.caption ?? '') : undefined })}
         />
         {reveal}
-        <AltText key={`${block.id}:${block.alt}`} value={block.alt} onCommit={(alt) => onBlock({ ...block, alt })} />
+        <AltText key={block.id} value={block.alt} onCommit={(alt) => onBlock({ ...block, alt })} />
       </Section>
     )
   return (
@@ -175,31 +176,14 @@ function AnchorGrid({ value, onChange }: { value: Anchor; onChange: (anchor: Anc
   )
 }
 
-/** Saves on blur, and on unmount, because selecting another area can remove the field before its blur arrives. */
 function AltText({ value, onCommit }: { value: string; onCommit: (alt: string) => void }) {
-  const [draft, setDraft] = useState(value)
-  const pending = useRef({ draft: value, value, onCommit })
-  useEffect(() => {
-    pending.current = { draft, value, onCommit }
-  })
-  useEffect(
-    () => () => {
-      const { draft: last, value: saved, onCommit: commit } = pending.current
-      if (last !== saved) commit(last)
-    },
-    [],
-  )
+  const id = useId()
   return (
-    <label className="field">
-      <span className="field-label">Alt text</span>
-      <textarea
-        rows={3}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
-          if (draft !== value) onCommit(draft)
-        }}
-      />
-    </label>
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        Alt text
+      </label>
+      <DraftTextarea id={id} rows={3} value={value} onCommit={onCommit} />
+    </div>
   )
 }

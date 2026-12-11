@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { UndoManager, XmlFragment } from 'yjs'
-import type { Block, Size } from '../model/types'
+import type { Block, Size, SlotNode } from '../model/types'
 
 /** What the editor lends the renderer in edit mode. Other modes never read it. */
 export type Editing = {
@@ -14,10 +14,20 @@ export type Editing = {
   resizeSplit: (splitId: string, sizes: Size[]) => void
   /** Empties an area, or removes it when it is already empty. */
   clearArea: (slotId: string) => void
+  /** The area whose content is being dragged, if any. */
+  draggingSlotId: string | null
+  startAreaDrag: (slotId: string) => void
+  endDrag: () => void
+  /** Whether what is being dragged can land in this area. */
+  canDrop: (slot: SlotNode) => boolean
+  drop: (slot: SlotNode) => void
   /** The live text of a rich block. */
   fragment: (blockId: string) => XmlFragment | undefined
   undoManager: UndoManager
 }
+
+/** A private type so drags from other pages or apps are never read as ours. */
+export const DRAG_TYPE = 'application/x-kelmut'
 
 export const EditingContext = createContext<Editing | null>(null)
 

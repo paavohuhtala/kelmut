@@ -1,4 +1,5 @@
 import { EyeOff, Plus } from 'lucide-react'
+import { useState } from 'react'
 import type { Slide } from '../model/types'
 import { Thumbnail } from './Thumbnail'
 
@@ -7,9 +8,13 @@ type Props = {
   currentId: string
   onSelect: (slideId: string) => void
   onAdd: () => void
+  /** Whether what is being dragged can land on this slide. */
+  canDropOn: (slide: Slide) => boolean
+  onDropOn: (slide: Slide) => void
 }
 
-export function Rail({ slides, currentId, onSelect, onAdd }: Props) {
+export function Rail({ slides, currentId, onSelect, onAdd, canDropOn, onDropOn }: Props) {
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
   const current = Math.max(
     0,
     slides.findIndex((s) => s.id === currentId),
@@ -22,7 +27,20 @@ export function Rail({ slides, currentId, onSelect, onAdd }: Props) {
           <li key={slide.id}>
             <button
               type="button"
-              className={['thumb', i === current && 'is-current', slide.hidden && 'is-hidden'].filter(Boolean).join(' ')}
+              className={['thumb', i === current && 'is-current', slide.hidden && 'is-hidden', dropTarget === slide.id && 'is-drop-target']
+                .filter(Boolean)
+                .join(' ')}
+              onDragOver={(e) => {
+                if (!canDropOn(slide)) return
+                e.preventDefault()
+                setDropTarget(slide.id)
+              }}
+              onDragLeave={() => setDropTarget(null)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDropTarget(null)
+                onDropOn(slide)
+              }}
               aria-current={i === current}
               tabIndex={i === current ? 0 : -1}
               aria-label={`Slide ${i + 1}${slide.hidden ? ', hidden' : ''}`}

@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { GripVertical } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { blockKindLabel, type LayoutNode, type Size, type Slide as SlideData, type SlotNode, type SplitNode } from '../model/types'
 import { useTheme } from '../themes'
 import { BlockView } from './BlockView'
@@ -6,7 +7,7 @@ import { bleeds, childEdges, paddingFor, slideEdges, type Edges } from './edges'
 import { AddContent } from './AddContent'
 import { Divider } from './Divider'
 import { Silhouette } from './Silhouette'
-import { useEditing } from './editing'
+import { DRAG_TYPE, useEditing } from './editing'
 import './slide.css'
 
 /** One renderer for every place a slide appears. The mode decides editability, motion and interactivity. A preview is
@@ -122,12 +123,19 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
 
 /** Areas are tab stops in layout order. Focus selects, Enter goes into the content, Escape comes back out. */
 function EditableSlot({ slot, className, content }: { slot: SlotNode; className: string; content: ReactNode }) {
-  const { selectedSlotId, selectSlot, clearArea } = useEditing()
+  const { selectedSlotId, selectSlot, clearArea, draggingSlotId, startAreaDrag, endDrag, canDrop, drop } = useEditing()
+  const [over, setOver] = useState(false)
   const { block } = slot
-  const selected = slot.id === selectedSlotId
+  const classes = [
+    className,
+    'is-editable',
+    slot.id === selectedSlotId && 'is-selected',
+    slot.id === draggingSlotId && 'is-drag-source',
+    over && 'is-drop-target',
+  ]
   return (
     <div
-      className={selected ? `${className} is-editable is-selected` : `${className} is-editable`}
+      className={classes.filter(Boolean).join(' ')}
       data-slot-id={slot.id}
       data-kind={block?.kind}
       data-reveal={block?.reveal || undefined}
@@ -139,6 +147,19 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       }}
       onFocus={(e) => {
         if (e.target === e.currentTarget) selectSlot(slot.id)
+      }}
+      onDragOver={(e) => {
+        if (!canDrop(slot)) return
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        drop(slot)
       }}
       onKeyDownCapture={(e) => {
         const area = e.currentTarget
@@ -158,6 +179,26 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       }}
     >
       {content ?? <AddContent slot={slot} />}
+      {block && (
+        <span
+          className="drag-handle"
+          draggable
+          title="Drag to another area or to the shelf"
+          onMouseDown={(e) => e.stopPropagation()}
+          onDragStart={(e) => {
+            const area = e.currentTarget.parentElement
+            if (!area) return
+            const rect = area.getBoundingClientRect()
+            e.dataTransfer.setData(DRAG_TYPE, slot.id)
+            e.dataTransfer.effectAllowed = 'move'
+            e.dataTransfer.setDragImage(area, e.clientX - rect.left, e.clientY - rect.top)
+            startAreaDrag(slot.id)
+          }}
+          onDragEnd={endDrag}
+        >
+          <GripVertical size={14} aria-hidden />
+        </span>
+      )}
     </div>
   )
 }

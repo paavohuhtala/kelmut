@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A new version waits until the user reloads, so an open deck never switches code under them.
+      registerType: 'prompt',
       manifest: {
         name: 'Kelmut',
         short_name: 'Kelmut',

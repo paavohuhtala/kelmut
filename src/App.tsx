@@ -2,10 +2,20 @@ import { useEffect, useState } from 'react'
 import { EditorRoute } from './editor/Editor'
 import { Home } from './home/Home'
 import { ThemeSheet } from './render/ThemeSheet'
+import { UpdateNotice } from './UpdateNotice'
 import { navigate, useRoute } from './route'
 import { getDeck, type DeckEntry } from './storage/decks'
 
 export function App() {
+  return (
+    <>
+      <Page />
+      <UpdateNotice />
+    </>
+  )
+}
+
+function Page() {
   const route = useRoute()
   if (route.has('sheet')) return <ThemeSheet />
   const deckId = route.get('deck')

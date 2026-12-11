@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
-import { blockSummary, type ShelfItem } from '../model/types'
+import type { MouseEvent } from 'react'
+import { blockKindLabel, blockSummary, type ShelfItem } from '../model/types'
 import { kindIcon } from '../render/AddContent'
 import { useAssetUrl } from '../storage/assets'
 import { DRAG_TYPE } from '../render/editing'
@@ -7,44 +8,64 @@ import type { Drag } from './drag'
 
 type Props = {
   items: ShelfItem[]
+  /** Ids of the selected items' blocks. */
+  selected: string[]
+  onSelect: (blockIds: string[]) => void
   onDrag: (drag: Drag | null) => void
-  /** Whether an item has a place on the current slide: the selected area, or an empty area that takes it. */
-  canPlace: (item: ShelfItem) => boolean
-  onPlace: (item: ShelfItem) => void
-  onDiscard: (item: ShelfItem) => void
+  onContextMenu: (e: MouseEvent, item: ShelfItem) => void
+  onDiscard: (items: ShelfItem[]) => void
 }
 
-/** Content stashed to move between slides. */
-export function Shelf({ items, onDrag, canPlace, onPlace, onDiscard }: Props) {
+/** Content stashed to move between slides. Click selects, and Ctrl or Cmd adds to the selection. */
+export function Shelf({ items, selected, onSelect, onDrag, onContextMenu, onDiscard }: Props) {
   if (!items.length)
     return (
       <p className="shelf-empty">
         Stash content here to move it between slides. Drag it in by the handle in its corner, then drag it out onto a slide.
       </p>
     )
+  const isSelected = (item: ShelfItem) => selected.includes(item.block.id)
   return (
     <ol className="shelf-list">
       {items.map((item) => (
         <ShelfCard
           key={item.block.id}
           item={item}
-          placeable={canPlace(item)}
+          selected={isSelected(item)}
           onDrag={onDrag}
-          onPlace={() => onPlace(item)}
-          onDiscard={() => onDiscard(item)}
+          onClick={(e) => {
+            const id = item.block.id
+            if (e.ctrlKey || e.metaKey) onSelect(isSelected(item) ? selected.filter((s) => s !== id) : [...selected, id])
+            else onSelect([id])
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            if (!isSelected(item)) onSelect([item.block.id])
+            onContextMenu(e, item)
+          }}
+          onDelete={() => onDiscard(isSelected(item) ? items.filter(isSelected) : [item])}
+          onDiscard={() => onDiscard([item])}
         />
       ))}
     </ol>
   )
 }
 
-type CardProps = { item: ShelfItem; placeable: boolean; onDrag: Props['onDrag']; onPlace: () => void; onDiscard: () => void }
+type CardProps = {
+  item: ShelfItem
+  selected: boolean
+  onDrag: Props['onDrag']
+  onClick: (e: MouseEvent) => void
+  onContextMenu: (e: MouseEvent) => void
+  /** Delete or Backspace on the card, which takes the whole selection along. */
+  onDelete: () => void
+  onDiscard: () => void
+}
 
-function ShelfCard({ item, placeable, onDrag, onPlace, onDiscard }: CardProps) {
+function ShelfCard({ item, selected, onDrag, onClick, onContextMenu, onDelete, onDiscard }: CardProps) {
   const { block } = item
-  const summary = blockSummary(block)
   return (
-    <li className="shelf-card">
+    <li className={selected ? 'shelf-card is-selected' : 'shelf-card'}>
       <button
         type="button"
         draggable
@@ -54,11 +75,16 @@ function ShelfCard({ item, placeable, onDrag, onPlace, onDiscard }: CardProps) {
           onDrag({ kind: 'shelf', block })
         }}
         onDragEnd={() => onDrag(null)}
-        className="shelf-place"
-        disabled={!placeable}
-        aria-label={`Place ${summary || 'content'}`}
-        title={placeable ? 'Place on this slide' : undefined}
-        onClick={onPlace}
+        className="shelf-item"
+        aria-label={blockSummary(block) || blockKindLabel[block.kind]}
+        aria-pressed={selected}
+        onClick={onClick}
+        onContextMenu={onContextMenu}
+        onKeyDown={(e) => {
+          if (e.key !== 'Delete' && e.key !== 'Backspace') return
+          e.preventDefault()
+          onDelete()
+        }}
       >
         <span className="shelf-preview">
           <ShelfPreview item={item} />

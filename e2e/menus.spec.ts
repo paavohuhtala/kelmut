@@ -34,9 +34,7 @@ test('moves content to the shelf from the area menu', async ({ page }) => {
   await areas(page).nth(1).click({ button: 'right' })
   await item(page, 'Move to shelf').click()
   await expect(areas(page).nth(1)).toHaveAccessibleName('Empty area')
-  await expect(
-    page.getByRole('tabpanel', { name: 'Shelf' }).getByRole('button', { name: 'Place Field report, autumn season' }),
-  ).toBeVisible()
+  await expect(page.getByRole('tabpanel', { name: 'Shelf' }).getByRole('button', { name: 'Field report, autumn season' })).toBeVisible()
 })
 
 test('clears formatting from the area menu', async ({ page }) => {

@@ -134,7 +134,13 @@ function Editor({ deck, store }: Props) {
   const [panel, setPanel] = useState<PanelState>({ open: false, tab: 'shelf' })
   const [drag, setDrag] = useState<Drag | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const [menu, setMenu] = useState<(Point & ({ kind: 'area'; slotId: string } | { kind: 'slide'; slideId: string })) | null>(null)
+  const [menu, setMenu] = useState<
+    (Point & ({ kind: 'area'; slotId: string } | { kind: 'slide'; slideId: string } | { kind: 'shelf'; blockId: string })) | null
+  >(null)
+  const [shelfSelection, setShelfSelection] = useState<string[]>([])
+  // Shelf content waiting for an area to be clicked.
+  const [placingId, setPlacingId] = useState<string | null>(null)
+  const placing = deck.shelf.find((item) => item.block.id === placingId) ?? null
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
   const slide = slides.find((s) => s.id === currentId) ?? slides[0]
@@ -143,11 +149,15 @@ function Editor({ deck, store }: Props) {
     document.title = deck.title || 'Untitled deck'
   }, [deck.title])
 
-  // A press on the canvas around the slide clears the selection. Areas stop the press from reaching it.
+  // A press on the canvas around the slide clears the selection and stops placing. Presses on areas are theirs.
   const canvas = useRef<HTMLElement>(null)
   useEffect(() => {
     const element = canvas.current
-    const clear = () => setSelectedSlotId(null)
+    const clear = (e: globalThis.MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest('.slot')) return
+      setSelectedSlotId(null)
+      if (e.button === 0) setPlacingId(null)
+    }
     element?.addEventListener('mousedown', clear)
     return () => element?.removeEventListener('mousedown', clear)
   }, [])
@@ -159,8 +169,10 @@ function Editor({ deck, store }: Props) {
       if ((e.ctrlKey || e.metaKey) && key === 'k' && !e.defaultPrevented) {
         e.preventDefault()
         setPaletteOpen(true)
-      } else if (e.key === 'Escape') setSplitting(false)
-      else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) setSplitting((on) => !on)
+      } else if (e.key === 'Escape') {
+        setSplitting(false)
+        setPlacingId(null)
+      } else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) setSplitting((on) => !on)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -185,17 +197,6 @@ function Editor({ deck, store }: Props) {
 
   const selectedSlot = selectedSlotId ? findSlot(slide.root, selectedSlotId) : undefined
 
-  // Shelved content goes to the selected area when it takes that kind, otherwise to the first empty area that does.
-  const placeTarget = (item: ShelfItem) =>
-    selectedSlot && accepts(selectedSlot, item.block.kind) ? selectedSlot : emptySlotFor(slide, item.block)
-
-  const placeShelfItem = (item: ShelfItem) => {
-    const target = placeTarget(item)
-    if (!target) return
-    update((d) => placeFromShelf(d, item.block.id, slide.id, target.id))
-    setSelectedSlotId(target.id)
-  }
-
   const editing = useMemo<Editing>(
     () => ({
       selectedSlotId,
@@ -211,23 +212,28 @@ function Editor({ deck, store }: Props) {
       draggingSlotId: drag?.kind === 'area' ? drag.slotId : null,
       startAreaDrag: (slotId) => setDrag({ kind: 'area', slotId }),
       endDrag: () => setDrag(null),
+      placing: !!placing,
       canDrop: (slot) => {
-        if (drag?.kind === 'shelf') return accepts(slot, drag.block.kind)
-        const source = drag && findSlot(slide.root, drag.slotId)
+        const shelved = drag?.kind === 'shelf' ? drag.block : placing?.block
+        if (shelved) return accepts(slot, shelved.kind)
+        const source = drag?.kind === 'area' && findSlot(slide.root, drag.slotId)
         return !!source && source.id !== slot.id && canSwap(source, slot)
       },
       drop: (slot) => {
-        if (drag?.kind === 'shelf') update((d) => placeFromShelf(d, drag.block.id, slide.id, slot.id))
-        else if (drag) update((d) => editLayout(d, slide.id, (root) => swapBlocks(root, drag.slotId, slot.id)))
+        const shelved = drag?.kind === 'shelf' ? drag.block : placing?.block
+        if (shelved) update((d) => placeFromShelf(d, shelved.id, slide.id, slot.id))
+        else if (drag?.kind === 'area') update((d) => editLayout(d, slide.id, (root) => swapBlocks(root, drag.slotId, slot.id)))
         setDrag(null)
+        setPlacingId(null)
         setSelectedSlotId(slot.id)
+        focusArea(slot.id)
       },
       swapWithNeighbour: (slotId, step) => swapToNeighbour(update, slide.id, slide.root, slotId, step, setSelectedSlotId),
       openAreaMenu: (e, slot) => setMenu({ ...menuPoint(e), kind: 'area', slotId: slot.id }),
       fragment: store.fragment,
       undoManager: store.undoManager,
     }),
-    [drag, selectedSlotId, slide.id, slide.root, store, update],
+    [drag, placing, selectedSlotId, slide.id, slide.root, store, update],
   )
 
   const selectSlide = (slideId: string) => {
@@ -446,9 +452,28 @@ function Editor({ deck, store }: Props) {
     ]
   }
 
+  const discardShelved = (items: ShelfItem[]) => update((d) => items.reduce((next, item) => discardFromShelf(next, item.block.id), d))
+
+  const shelfMenu = (item: ShelfItem): MenuItem[][] => {
+    const selection = deck.shelf.filter((i) => shelfSelection.includes(i.block.id))
+    return [
+      [
+        {
+          label: 'Place',
+          onSelect: () => {
+            setPlacingId(item.block.id)
+            setSelectedSlotId(null)
+          },
+        },
+      ],
+      [{ label: 'Delete', shortcut: 'Del', onSelect: () => discardShelved(selection.length ? selection : [item]) }],
+    ]
+  }
+
   const menuSlot = menu?.kind === 'area' ? findSlot(slide.root, menu.slotId) : undefined
   const menuSlide = menu?.kind === 'slide' ? slides.find((s) => s.id === menu.slideId) : undefined
-  const menuGroups = menuSlot ? areaMenu(menuSlot) : menuSlide ? slideMenu(menuSlide) : null
+  const menuShelfItem = menu?.kind === 'shelf' ? deck.shelf.find((item) => item.block.id === menu.blockId) : undefined
+  const menuGroups = menuSlot ? areaMenu(menuSlot) : menuSlide ? slideMenu(menuSlide) : menuShelfItem ? shelfMenu(menuShelfItem) : null
 
   const pickLayout = (layout: LayoutId) => {
     setSelectedSlotId(null)
@@ -554,6 +579,14 @@ function Editor({ deck, store }: Props) {
                 <SquareSplitHorizontal size={16} strokeWidth={1.75} aria-hidden />
                 Split
               </button>
+              {placing && (
+                <div className="placing-bar">
+                  <output>Choose an area</output>
+                  <button type="button" className="toolbar-button" title="Cancel (Esc)" onClick={() => setPlacingId(null)}>
+                    Cancel
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 className="toolbar-button toolbar-end"
@@ -590,10 +623,11 @@ function Editor({ deck, store }: Props) {
             tab === 'shelf' ? (
               <Shelf
                 items={deck.shelf}
+                selected={shelfSelection}
+                onSelect={setShelfSelection}
                 onDrag={setDrag}
-                canPlace={(item) => !!placeTarget(item)}
-                onPlace={placeShelfItem}
-                onDiscard={(item) => update((d) => discardFromShelf(d, item.block.id))}
+                onContextMenu={(e, item) => setMenu({ ...menuPoint(e), kind: 'shelf', blockId: item.block.id })}
+                onDiscard={discardShelved}
               />
             ) : (
               <SpeakerNotes key={slide.id} slide={slide} onCommit={(notes) => update((d) => setSlideFields(d, slide.id, { notes }))} />

@@ -18,7 +18,9 @@ export type Editing = {
   draggingSlotId: string | null
   startAreaDrag: (slotId: string) => void
   endDrag: () => void
-  /** Whether what is being dragged can land in this area. */
+  /** Whether shelf content is waiting for an area to be clicked. Areas that take it are highlighted. */
+  placing: boolean
+  /** Whether what is being dragged or placed can land in this area. */
   canDrop: (slot: SlotNode) => boolean
   drop: (slot: SlotNode) => void
   /** Swaps the area's content with the nearest area before or after it that takes it. */

@@ -39,10 +39,10 @@ test('replaces the selected image and keeps the old one on the shelf', async ({ 
   await areas(page).nth(2).click()
   await pasteImage(page, 'harbour.png')
   await expect(areas(page).nth(2).getByRole('img', { name: 'harbour' })).toBeVisible()
-  await expect(shelf(page).getByRole('button', { name: 'Place Lighthouse on a rocky islet at dusk' })).toBeVisible()
+  await expect(shelf(page).getByRole('button', { name: 'Lighthouse on a rocky islet at dusk' })).toBeVisible()
 })
 
 test('goes to the shelf when no area takes it', async ({ page }) => {
   await pasteImage(page, 'harbour.png')
-  await expect(shelf(page).getByRole('button', { name: 'Place harbour' })).toBeVisible()
+  await expect(shelf(page).getByRole('button', { name: 'harbour' })).toBeVisible()
 })

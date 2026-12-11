@@ -126,8 +126,20 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
 
 /** Areas are tab stops in layout order. Focus selects, Enter goes into the content, Escape comes back out. */
 function EditableSlot({ slot, className, content }: { slot: SlotNode; className: string; content: ReactNode }) {
-  const { selectedSlotId, selectSlot, clearArea, draggingSlotId, startAreaDrag, endDrag, canDrop, drop, openAreaMenu, swapWithNeighbour } =
-    useEditing()
+  const {
+    selectedSlotId,
+    selectSlot,
+    clearArea,
+    draggingSlotId,
+    startAreaDrag,
+    endDrag,
+    canDrop,
+    drop,
+    placing,
+    openAreaMenu,
+    swapWithNeighbour,
+  } = useEditing()
+  const placeTarget = placing && canDrop(slot)
   const [over, setOver] = useState(false)
   const { block } = slot
   const classes = [
@@ -136,6 +148,7 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
     slot.id === selectedSlotId && 'is-selected',
     slot.id === draggingSlotId && 'is-drag-source',
     over && 'is-drop-target',
+    placeTarget && 'is-place-target',
   ]
   return (
     <div
@@ -147,7 +160,10 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       aria-label={`${block ? blockKindLabel[block.kind] : 'Empty'} area`}
       onMouseDown={(e) => {
         e.stopPropagation()
-        selectSlot(slot.id)
+        if (placeTarget && e.button === 0) {
+          e.preventDefault()
+          drop(slot)
+        } else selectSlot(slot.id)
       }}
       onFocus={(e) => {
         if (e.target === e.currentTarget) selectSlot(slot.id)
@@ -183,6 +199,9 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
         } else if (e.altKey && e.key in arrowSteps && e.target === area) {
           e.preventDefault()
           swapWithNeighbour(slot.id, arrowSteps[e.key])
+        } else if (e.key === 'Enter' && e.target === area && placeTarget) {
+          e.preventDefault()
+          drop(slot)
         } else if (e.key === 'Enter' && e.target === area) {
           const inner = area.querySelector<HTMLElement>('[contenteditable="true"], [contenteditable="plaintext-only"], button')
           if (!inner) return

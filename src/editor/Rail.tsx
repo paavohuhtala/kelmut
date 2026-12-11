@@ -12,9 +12,10 @@ type Props = {
   canDropOn: (slide: Slide) => boolean
   onDropOn: (slide: Slide) => void
   onContextMenu: (e: MouseEvent, slide: Slide) => void
+  onMove: (slideId: string, toIndex: number) => void
 }
 
-export function Rail({ slides, currentId, onSelect, onAdd, canDropOn, onDropOn, onContextMenu }: Props) {
+export function Rail({ slides, currentId, onSelect, onAdd, canDropOn, onDropOn, onContextMenu, onMove }: Props) {
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const current = Math.max(
     0,
@@ -48,13 +49,23 @@ export function Rail({ slides, currentId, onSelect, onAdd, canDropOn, onDropOn, 
               onClick={() => onSelect(slide.id)}
               onContextMenu={(e) => onContextMenu(e, slide)}
               onKeyDown={(e) => {
+                const thumbs = e.currentTarget.closest('ol')
+                const focusThumb = (index: number) =>
+                  requestAnimationFrame(() => thumbs?.querySelectorAll<HTMLButtonElement>('.thumb')[index]?.focus())
+                if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                  e.preventDefault()
+                  const to = Math.max(0, Math.min(slides.length - 1, i + (e.key === 'ArrowUp' ? -1 : 1)))
+                  onMove(slide.id, to)
+                  focusThumb(to)
+                  return
+                }
                 const last = slides.length - 1
                 const next = { ArrowUp: current - 1, ArrowDown: current + 1, Home: 0, End: last }[e.key]
                 if (next === undefined || e.altKey || e.ctrlKey || e.metaKey) return
                 e.preventDefault()
                 const index = Math.max(0, Math.min(last, next))
                 onSelect(slides[index].id)
-                e.currentTarget.closest('ol')?.querySelectorAll<HTMLButtonElement>('.thumb')[index]?.focus()
+                thumbs?.querySelectorAll<HTMLButtonElement>('.thumb')[index]?.focus()
               }}
             >
               <span className="thumb-number">{i + 1}</span>

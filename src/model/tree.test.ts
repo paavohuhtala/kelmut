@@ -13,6 +13,7 @@ import {
   slotsInOrder,
   splitArea,
   swapBlocks,
+  swapNeighbour,
 } from './tree'
 import type { LayoutNode, SlotNode, SplitNode } from './types'
 
@@ -110,6 +111,21 @@ describe('removeArea', () => {
   it('keeps a band when removing a ratio area', () => {
     const root: LayoutNode = { id: 'c', type: 'split', dir: 'col', sizes: ['band', 1, 1], children: [slot('t'), slot('a'), slot('b')] }
     expect(sizesOf(removeArea(root, 'a'))).toEqual(['band', 2])
+  })
+})
+
+describe('swapNeighbour', () => {
+  const title = slot('t', { role: 'title', accepts: ['heading'], block: headingBlock() })
+  const root = row('r', [1, 1, 1], [title, slot('x', { block: textBlock() }), slot('y')])
+
+  it('finds the next area in reading order', () => {
+    expect(swapNeighbour(root, 'x', 1)?.id).toBe('y')
+    expect(swapNeighbour(root, 'y', 1)).toBeUndefined()
+  })
+
+  it('skips areas that would refuse the content', () => {
+    expect(swapNeighbour(root, 'x', -1)).toBeUndefined()
+    expect(swapNeighbour(root, 'y', -1)?.id).toBe('x')
   })
 })
 

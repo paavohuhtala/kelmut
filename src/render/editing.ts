@@ -21,6 +21,8 @@ export type Editing = {
   /** Whether what is being dragged can land in this area. */
   canDrop: (slot: SlotNode) => boolean
   drop: (slot: SlotNode) => void
+  /** Swaps the area's content with the nearest area before or after it that takes it. */
+  swapWithNeighbour: (slotId: string, step: 1 | -1) => void
   /** Opens the area's context menu. */
   openAreaMenu: (e: MouseEvent, slot: SlotNode) => void
   /** The live text of a rich block. */

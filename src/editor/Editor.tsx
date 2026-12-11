@@ -10,6 +10,7 @@ import {
   editLayout,
   emptySlotFor,
   insertSlide,
+  moveSlide,
   moveToShelf,
   placeFromShelf,
   setSlideFields,
@@ -30,6 +31,7 @@ import {
   setSizes,
   splitArea,
   swapBlocks,
+  swapNeighbour,
 } from '../model/tree'
 import { layoutIds, layoutNames, layoutOf, type LayoutId } from '../model/layouts'
 import { sampleDeck } from '../model/sample'
@@ -68,10 +70,28 @@ import type { SplitTarget } from './splitTargets'
 import { ThemeGallery } from './ThemeGallery'
 import './editor.css'
 
-const modKey = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
+const modKey = isMac ? '⌘' : 'Ctrl+'
+const altKey = isMac ? '⌥' : 'Alt+'
 
 const focusArea = (slotId: string) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`.canvas-slide [data-slot-id="${CSS.escape(slotId)}"]`)?.focus())
+
+/** Swaps an area's content with its nearest neighbour that takes it, and follows the content there. */
+function swapToNeighbour(
+  update: DeckStore['update'],
+  slideId: string,
+  root: LayoutNode,
+  slotId: string,
+  step: 1 | -1,
+  select: (slotId: string) => void,
+) {
+  const target = swapNeighbour(root, slotId, step)
+  if (!target) return
+  update((d) => editLayout(d, slideId, (r) => swapBlocks(r, slotId, target.id)))
+  select(target.id)
+  focusArea(target.id)
+}
 
 export function EditorRoute() {
   const [deck, store] = useDeckStore('kelmut-deck', sampleDeck)
@@ -168,6 +188,20 @@ function Editor({ deck, store }: Props) {
       { label: 'Split into rows', onSelect: splitHalf('col') },
     ]
     if (block) {
+      area.push(
+        {
+          label: 'Swap with previous area',
+          shortcut: `${altKey}↑`,
+          disabled: !swapNeighbour(slide.root, slot.id, -1),
+          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, -1, setSelectedSlotId),
+        },
+        {
+          label: 'Swap with next area',
+          shortcut: `${altKey}↓`,
+          disabled: !swapNeighbour(slide.root, slot.id, 1),
+          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, 1, setSelectedSlotId),
+        },
+      )
       area.push({
         label: 'Move to shelf',
         onSelect: () => {
@@ -207,6 +241,20 @@ function Editor({ deck, store }: Props) {
       [
         { label: 'New slide before', onSelect: () => insertSlideAt(index, blankLike(target)) },
         { label: 'New slide after', onSelect: () => insertSlideAt(index + 1, blankLike(target)) },
+      ],
+      [
+        {
+          label: 'Move up',
+          shortcut: `${altKey}↑`,
+          disabled: index === 0,
+          onSelect: () => update((d) => moveSlide(d, target.id, index - 1)),
+        },
+        {
+          label: 'Move down',
+          shortcut: `${altKey}↓`,
+          disabled: index === slides.length - 1,
+          onSelect: () => update((d) => moveSlide(d, target.id, index + 1)),
+        },
       ],
       [
         { label: 'Duplicate slide', onSelect: () => insertSlideAt(index + 1, duplicateOf(target)) },
@@ -271,6 +319,7 @@ function Editor({ deck, store }: Props) {
         setDrag(null)
         setSelectedSlotId(slot.id)
       },
+      swapWithNeighbour: (slotId, step) => swapToNeighbour(update, slide.id, slide.root, slotId, step, setSelectedSlotId),
       openAreaMenu: (e, slot) => setMenu({ ...menuPoint(e), kind: 'area', slotId: slot.id }),
       fragment: store.fragment,
       undoManager: store.undoManager,
@@ -365,6 +414,7 @@ function Editor({ deck, store }: Props) {
           onSelect={selectSlide}
           onAdd={addSlide}
           onContextMenu={openSlideMenu}
+          onMove={(slideId, toIndex) => update((d) => moveSlide(d, slideId, toIndex))}
           canDropOn={(target) => drag?.kind === 'shelf' && !!emptySlotFor(target, drag.block)}
           onDropOn={(target) => {
             if (drag?.kind === 'shelf') update((d) => placeFromShelf(d, drag.block.id, target.id))

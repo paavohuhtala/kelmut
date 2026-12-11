@@ -64,6 +64,15 @@ export const setAlign = (root: LayoutNode, slotId: string, align: Align) => upda
 export const setSizes = (root: LayoutNode, splitId: string, sizes: Size[]) =>
   mapTree(root, (n) => (n.id === splitId && n.type === 'split' ? { ...n, sizes } : n))
 
+/** The nearest area before (-1) or after (1) in reading order that can swap content with this one. */
+export function swapNeighbour(root: LayoutNode, slotId: string, step: 1 | -1): SlotNode | undefined {
+  const slots = slotsInOrder(root)
+  const from = slots.findIndex((s) => s.id === slotId)
+  if (from < 0) return undefined
+  const candidates = step === 1 ? slots.slice(from + 1) : slots.slice(0, from).toReversed()
+  return candidates.find((s) => canSwap(slots[from], s))
+}
+
 export function swapBlocks(root: LayoutNode, fromId: string, toId: string): LayoutNode {
   const from = findSlot(root, fromId)?.block ?? null
   const to = findSlot(root, toId)?.block ?? null

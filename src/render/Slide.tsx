@@ -37,6 +37,9 @@ const paneStyle = (slot: SlotNode, edges: Edges): CSSProperties => ({
   paddingLeft: paddingFor(slot, edges.left),
 })
 
+// Alt+arrows move content in reading order, so up and left go back, down and right go forward.
+const arrowSteps: Record<string, 1 | -1> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }
+
 // A band is a fixed content height, so its cell also has to fit the pane's own padding along the split axis.
 function flexFor(size: Size, total: number, child: LayoutNode, edges: Edges, dir: SplitNode['dir']): CSSProperties {
   if (size !== 'band') return { flex: `${size / total} 1 0` }
@@ -123,7 +126,8 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
 
 /** Areas are tab stops in layout order. Focus selects, Enter goes into the content, Escape comes back out. */
 function EditableSlot({ slot, className, content }: { slot: SlotNode; className: string; content: ReactNode }) {
-  const { selectedSlotId, selectSlot, clearArea, draggingSlotId, startAreaDrag, endDrag, canDrop, drop, openAreaMenu } = useEditing()
+  const { selectedSlotId, selectSlot, clearArea, draggingSlotId, startAreaDrag, endDrag, canDrop, drop, openAreaMenu, swapWithNeighbour } =
+    useEditing()
   const [over, setOver] = useState(false)
   const { block } = slot
   const classes = [
@@ -176,6 +180,9 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
         } else if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === area) {
           e.preventDefault()
           clearArea(slot.id)
+        } else if (e.altKey && e.key in arrowSteps && e.target === area) {
+          e.preventDefault()
+          swapWithNeighbour(slot.id, arrowSteps[e.key])
         } else if (e.key === 'Enter' && e.target === area) {
           const inner = area.querySelector<HTMLElement>('[contenteditable="true"], [contenteditable="plaintext-only"], button')
           if (!inner) return

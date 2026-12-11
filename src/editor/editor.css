@@ -7,6 +7,12 @@
     'bar bar'
     'rail canvas';
 }
+.editor.has-settings {
+  grid-template-columns: 168px minmax(0, 1fr) 248px;
+  grid-template-areas:
+    'bar bar bar'
+    'rail canvas settings';
+}
 
 /* Deck bar */
 .deck-bar {
@@ -343,6 +349,7 @@
   position: absolute;
   bottom: 100%;
   left: 0;
+  right: 0;
   margin-bottom: 6px;
   display: flex;
   gap: 4px;
@@ -491,4 +498,119 @@
   .divider::after {
     transition: none;
   }
+}
+
+/* Settings */
+.toolbar-end {
+  margin-left: auto;
+}
+.settings {
+  grid-area: settings;
+  overflow-y: auto;
+  background: var(--ui-surface);
+  border-left: 1px solid var(--ui-line);
+}
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 14px 18px;
+}
+.settings-section h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.field-label {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+label.field .field-label {
+  margin-bottom: 0;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.check input {
+  margin: 0;
+  accent-color: var(--ui-accent);
+}
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--ui-bg);
+}
+.segmented label {
+  position: relative;
+  padding: 4px 10px;
+  border-radius: 5px;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segmented label:has(input:checked) {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--ui-accent);
+}
+.anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  gap: 3px;
+}
+.anchor-grid input {
+  appearance: none;
+  width: 22px;
+  height: 16px;
+  margin: 0;
+  border-radius: 3px;
+  background: var(--ui-bg);
+  cursor: pointer;
+}
+.anchor-grid input:hover {
+  background: var(--ui-line);
+}
+.anchor-grid input:checked {
+  background: var(--ui-accent);
+}
+.anchor-grid input:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+.field textarea {
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+  background: var(--ui-bg);
+  font: inherit;
+  color: inherit;
+}
+.field textarea:focus {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -1px;
 }

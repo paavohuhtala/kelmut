@@ -1,8 +1,8 @@
-import { SquareSplitHorizontal } from 'lucide-react'
+import { PanelRight, SquareSplitHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { applyLayout, blankLike, editLayout, insertSlide, setTheme, setTitle, updateBlock } from '../model/ops'
+import { applyLayout, blankLike, editLayout, insertSlide, setSlideFields, setTheme, setTitle, updateBlock } from '../model/ops'
 import { newId } from '../model/ids'
-import { findSlot, insertArea, removeArea, setBlock, setSizes, splitArea } from '../model/tree'
+import { findSlot, insertArea, removeArea, setAlign, setBlock, setEdge, setSizes, splitArea } from '../model/tree'
 import { sampleDeck } from '../model/sample'
 import type { Deck, Slide as SlideData, ThemeId } from '../model/types'
 import { Presenter } from '../present/Presenter'
@@ -16,6 +16,7 @@ import { DeckBar } from './DeckBar'
 import { isTyping } from './keys'
 import { LayoutPicker } from './LayoutPicker'
 import { Rail } from './Rail'
+import { SettingsPanel } from './SettingsPanel'
 import { SplitSurface } from './SplitSurface'
 import type { SplitTarget } from './splitTargets'
 import { ThemeGallery } from './ThemeGallery'
@@ -52,6 +53,7 @@ function Editor({ deck, store }: Props) {
   const [previewSlide, setPreviewSlide] = useState<SlideData | null>(null)
   const [presenting, setPresenting] = useState(false)
   const [splitting, setSplitting] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(true)
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
   const slide = slides.find((s) => s.id === currentId) ?? slides[0]
@@ -123,7 +125,7 @@ function Editor({ deck, store }: Props) {
 
   return (
     <ThemeContext value={previewTheme ?? deck.theme}>
-      <div className="editor">
+      <div className={settingsOpen ? 'editor has-settings' : 'editor'}>
         <DeckBar
           title={deck.title}
           onTitle={(title) => update((d) => setTitle(d, title))}
@@ -164,6 +166,16 @@ function Editor({ deck, store }: Props) {
                 <SquareSplitHorizontal size={16} strokeWidth={1.75} aria-hidden />
                 Split
               </button>
+              <button
+                type="button"
+                className="toolbar-button toolbar-end"
+                aria-label="Settings"
+                title="Settings"
+                aria-pressed={settingsOpen}
+                onClick={() => setSettingsOpen(!settingsOpen)}
+              >
+                <PanelRight size={16} strokeWidth={1.75} aria-hidden />
+              </button>
             </div>
             {previewSlide ? (
               <Slide slide={previewSlide} mode="preview" />
@@ -175,6 +187,18 @@ function Editor({ deck, store }: Props) {
             {splitting && !previewSlide && <SplitSurface onSplit={split} />}
           </div>
         </main>
+        {settingsOpen && (
+          <SettingsPanel
+            slide={slide}
+            slot={(selectedSlotId && findSlot(slide.root, selectedSlotId)) || null}
+            onSlide={(fields) => update((d) => setSlideFields(d, slide.id, fields))}
+            onBlock={(block) => update((d) => updateBlock(d, block))}
+            onEdge={(bleed) =>
+              selectedSlotId && update((d) => editLayout(d, slide.id, (root) => setEdge(root, selectedSlotId, bleed ? 'bleed' : 'inset')))
+            }
+            onAlign={(align) => selectedSlotId && update((d) => editLayout(d, slide.id, (root) => setAlign(root, selectedSlotId, align)))}
+          />
+        )}
       </div>
       {presenting && (
         <ThemeContext value={deck.theme}>

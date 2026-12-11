@@ -4,6 +4,9 @@ import type { Block, RichBlock } from './types'
 
 type Of<K extends Block['kind']> = Extract<Block, { kind: K }>
 
+/** A copy that can sit beside the original. */
+export const withNewId = <B extends Block>(block: B): B => ({ ...block, id: newId('b') })
+
 export const headingBlock = (text = ''): Of<'heading'> => ({ id: newId('b'), kind: 'heading', content: richFromPlain(text, 'line') })
 export const textBlock = (text = ''): Of<'text'> => ({ id: newId('b'), kind: 'text', content: richFromPlain(text, 'flow') })
 export const quoteBlock = (text = '', attribution = ''): Of<'quote'> => ({

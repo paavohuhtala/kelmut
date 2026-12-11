@@ -68,7 +68,8 @@ export const blockKindLabel: Record<BlockKind, string> = {
 export const canBleed = (block: Block | null) => !block || block.kind === 'image'
 
 /** First line of a block's text, for titles, outlines and shelf previews. */
-export function blockSummary(block: Block): string {
-  const text = block.kind === 'image' ? block.alt : block.kind === 'code' ? block.code : plainText(block.content)
-  return text.split('\n')[0]
-}
+/** All of a block's text: what it says, or for an image its alt text. */
+export const blockText = (block: Block) =>
+  block.kind === 'image' ? block.alt : block.kind === 'code' ? block.code : plainText(block.content)
+
+export const blockSummary = (block: Block) => blockText(block).split('\n')[0]

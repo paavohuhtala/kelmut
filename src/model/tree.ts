@@ -1,3 +1,4 @@
+import { withNewId } from './blocks'
 import { newId } from './ids'
 import type { Align, Block, BlockKind, Edge, LayoutNode, Size, SlotNode } from './types'
 
@@ -159,7 +160,5 @@ export function removeArea(root: LayoutNode, slotId: string): LayoutNode {
 /** The same tree with fresh ids throughout, and fresh block ids when content is kept. */
 export const cloneTree = (root: LayoutNode, withContent: boolean) =>
   mapTree(root, (n) =>
-    n.type === 'slot'
-      ? { ...n, id: newId('s'), block: withContent && n.block ? { ...n.block, id: newId('b') } : null }
-      : { ...n, id: newId('n') },
+    n.type === 'slot' ? { ...n, id: newId('s'), block: withContent && n.block ? withNewId(n.block) : null } : { ...n, id: newId('n') },
   )

@@ -41,6 +41,7 @@ import { sampleDeck } from '../model/sample'
 import {
   canBleed,
   isRich,
+  type Block,
   type Deck,
   type LayoutNode,
   type ShelfItem,
@@ -59,6 +60,7 @@ import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
 import { ThemeContext, themes } from '../themes'
 import { CommandPalette, type CommandGroup } from './CommandPalette'
+import { readClip, writeClip, type Clip } from './clipboard'
 import { ContextMenu, menuPoint, type MenuItem, type Point } from './ContextMenu'
 import { DeckBar } from './DeckBar'
 import type { Drag } from './drag'
@@ -162,35 +164,6 @@ function Editor({ deck, store }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  // Pasted images fill the selected area when it takes them, then empty areas, then the shelf. Text pastes
-  // go to whatever has focus.
-  const pasteImages = useEffectEvent(async (files: File[]) => {
-    const picked = await Promise.all(files.map(readImageFile))
-    const blocks = picked.map((p) => imageBlock(p.src, p.alt))
-    const slideId = slide.id
-    const slotId = selectedSlotId
-    const place = (d: Deck) => blocks.reduce((next, block, i) => addContent(next, slideId, block, i === 0 ? slotId : null), d)
-    const placed = place(deck)
-    update(place)
-    const landed = slotsInOrder(placed.slides.find((s) => s.id === slideId)?.root ?? slide.root).find((s) => s.block === blocks[0])
-    if (landed) setSelectedSlotId(landed.id)
-    if (placed.shelf.length > deck.shelf.length) setPanel({ open: true, tab: 'shelf' })
-  })
-
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const data = e.clipboardData
-      if (!data || data.types.includes('text/plain')) return
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      const images = Array.from(data.files).filter((file) => file.type.startsWith('image/'))
-      if (!images.length) return
-      e.preventDefault()
-      void pasteImages(images)
-    }
-    window.addEventListener('paste', onPaste)
-    return () => window.removeEventListener('paste', onPaste)
   }, [])
 
   const editRoot = (edit: Parameters<typeof editLayout>[2]) => update((d) => editLayout(d, slide.id, edit))
@@ -300,10 +273,7 @@ function Editor({ deck, store }: Props) {
         {
           label: 'Delete slide',
           disabled: slides.length === 1,
-          onSelect: () => {
-            update((d) => deleteSlide(d, target.id))
-            selectSlide(slides[index === 0 ? 1 : index - 1].id)
-          },
+          onSelect: () => removeSlide(target),
         },
       ],
     ]
@@ -371,6 +341,79 @@ function Editor({ deck, store }: Props) {
   }
 
   const addSlide = () => insertSlideAt(slides.length, blankLike(slides[slides.length - 1]))
+
+  /** Adds blocks to the current slide in one undo step, selects where the first landed, and shows the shelf if it grew. */
+  const addBlocks = (blocks: Block[]) => {
+    const slideId = slide.id
+    const slotId = selectedSlotId
+    const place = (d: Deck) => blocks.reduce((next, block, i) => addContent(next, slideId, block, i === 0 ? slotId : null), d)
+    const placed = place(deck)
+    update(place)
+    const landed = slotsInOrder(placed.slides.find((s) => s.id === slideId)?.root ?? slide.root).find((s) => s.block === blocks[0])
+    if (landed) {
+      setSelectedSlotId(landed.id)
+      focusArea(landed.id)
+    }
+    if (placed.shelf.length > deck.shelf.length) setPanel({ open: true, tab: 'shelf' })
+  }
+
+  const removeSlide = (target: SlideData) => {
+    const index = slides.findIndex((s) => s.id === target.id)
+    update((d) => deleteSlide(d, target.id))
+    selectSlide(slides[index === 0 ? 1 : index - 1].id)
+  }
+
+  // The focused thumbnail copies its slide, and a selected area its content. Inside text the browser copies text.
+  const clipOfFocus = (): Clip | null => {
+    const focused = document.activeElement
+    if (focused?.closest('.rail .thumb')) return { kind: 'slide', slide }
+    if (isTyping(focused) || !focused?.closest('.canvas-slide')) return null
+    return selectedSlot?.block ? { kind: 'block', block: selectedSlot.block } : null
+  }
+
+  const onCopy = useEffectEvent((e: ClipboardEvent, cut: boolean) => {
+    const clip = e.clipboardData && clipOfFocus()
+    if (!clip || !e.clipboardData) return
+    e.preventDefault()
+    writeClip(e.clipboardData, clip)
+    if (!cut) return
+    if (clip.kind === 'block' && selectedSlot) editRoot((root) => setBlock(root, selectedSlot.id, null))
+    else if (clip.kind === 'slide' && slides.length > 1) removeSlide(slide)
+  })
+
+  const onPaste = useEffectEvent(async (e: ClipboardEvent) => {
+    const data = e.clipboardData
+    const focused = document.activeElement
+    if (!data || focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) return
+    const clip = readClip(data)
+    if (clip) {
+      if (isTyping(focused)) return
+      e.preventDefault()
+      if (clip.kind === 'slide') insertSlideAt(slides.findIndex((s) => s.id === slide.id) + 1, clip.slide)
+      else addBlocks([clip.block])
+      return
+    }
+    // Images come alone from screenshots and image files. With text alongside, the text is what was copied.
+    const images = data.types.includes('text/plain') ? [] : Array.from(data.files).filter((file) => file.type.startsWith('image/'))
+    if (!images.length) return
+    e.preventDefault()
+    const picked = await Promise.all(images.map(readImageFile))
+    addBlocks(picked.map((p) => imageBlock(p.src, p.alt)))
+  })
+
+  useEffect(() => {
+    const copy = (e: ClipboardEvent) => onCopy(e, false)
+    const cut = (e: ClipboardEvent) => onCopy(e, true)
+    const paste = (e: ClipboardEvent) => void onPaste(e)
+    window.addEventListener('copy', copy)
+    window.addEventListener('cut', cut)
+    window.addEventListener('paste', paste)
+    return () => {
+      window.removeEventListener('copy', copy)
+      window.removeEventListener('cut', cut)
+      window.removeEventListener('paste', paste)
+    }
+  }, [])
 
   const pickLayout = (layout: LayoutId) => {
     setSelectedSlotId(null)

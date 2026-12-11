@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { headingBlock, imageBlock, quoteBlock, textBlock } from './blocks'
 import { layoutOf } from './layouts'
 import {
+  addContent,
   applyLayout,
   blankLike,
   deleteSlide,
@@ -178,5 +179,38 @@ describe('edits', () => {
     expect(blocksIn(next.slides[0].root)[0]).toMatchObject({ alt: 'B' })
     expect(updateBlock(deck, image)).toBe(deck)
     expect(updateBlock(deck, imageBlock('missing.png', 'x'))).toBe(deck)
+  })
+})
+
+describe('addContent', () => {
+  const slide = slideFromLayout('side-by-side')
+  const deck = deckOf(slide)
+  const [, text, image] = slotsInOrder(slide.root)
+  const picture = imageBlock('asset:a', 'A')
+
+  it('fills the given area when it is empty', () => {
+    const next = addContent(deck, slide.id, picture, text.id)
+    expect(slotsInOrder(next.slides[0].root)[1].block).toBe(picture)
+  })
+
+  it('goes to the first empty area that takes it when the given one holds other content', () => {
+    const withText = addContent(deck, slide.id, textBlock('words'), text.id)
+    const next = addContent(withText, slide.id, picture, text.id)
+    expect(slotsInOrder(next.slides[0].root)[2].block).toBe(picture)
+    expect(next.shelf).toEqual([])
+  })
+
+  it('replaces an image and keeps the old one on the shelf', () => {
+    const first = addContent(deck, slide.id, picture, image.id)
+    const second = imageBlock('asset:b', 'B')
+    const next = addContent(first, slide.id, second, image.id)
+    expect(slotsInOrder(next.slides[0].root)[2].block).toBe(second)
+    expect(next.shelf.map((t) => t.block)).toEqual([picture])
+  })
+
+  it('goes to the shelf when no area takes it', () => {
+    const titleOnly = slideFromLayout('section')
+    const next = addContent(deckOf(titleOnly), titleOnly.id, picture)
+    expect(next.shelf.map((t) => t.block)).toEqual([picture])
   })
 })

@@ -1,6 +1,5 @@
 import { Code, Heading, Image, Quote, Type, type LucideIcon } from 'lucide-react'
-import { emptyBlock } from '../model/blocks'
-import { newId } from '../model/ids'
+import { emptyBlock, imageBlock } from '../model/blocks'
 import { blockKindLabel, blockKinds, type Block, type BlockKind, type SlotNode } from '../model/types'
 import { pickImage } from '../storage/pickImage'
 import { useEditing } from './editing'
@@ -14,7 +13,7 @@ const kindsFor = (slot: SlotNode) =>
 async function createBlock(kind: BlockKind): Promise<Block | null> {
   if (kind !== 'image') return emptyBlock(kind)
   const picked = await pickImage()
-  return picked && { id: newId('b'), kind: 'image', ...picked }
+  return picked && imageBlock(picked.src, picked.alt)
 }
 
 /** Buttons that fill an empty area. Arrow keys move between them, so the area stays one tab stop. */

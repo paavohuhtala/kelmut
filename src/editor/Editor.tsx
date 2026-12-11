@@ -1,6 +1,8 @@
 import { PanelRight, SquareSplitHorizontal } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { imageBlock } from '../model/blocks'
 import {
+  addContent,
   applyLayout,
   blankLike,
   deleteSlide,
@@ -31,6 +33,7 @@ import {
   setSizes,
   splitArea,
   swapBlocks,
+  slotsInOrder,
   swapNeighbour,
 } from '../model/tree'
 import { layoutIds, layoutNames, layoutOf, type LayoutId } from '../model/layouts'
@@ -50,6 +53,7 @@ import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
 import { useDeckStore } from '../store/useDeckStore'
+import { readImageFile } from '../storage/pickImage'
 import { hasFormatting } from '../text/richDoc'
 import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
@@ -158,6 +162,35 @@ function Editor({ deck, store }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Pasted images fill the selected area when it takes them, then empty areas, then the shelf. Text pastes
+  // go to whatever has focus.
+  const pasteImages = useEffectEvent(async (files: File[]) => {
+    const picked = await Promise.all(files.map(readImageFile))
+    const blocks = picked.map((p) => imageBlock(p.src, p.alt))
+    const slideId = slide.id
+    const slotId = selectedSlotId
+    const place = (d: Deck) => blocks.reduce((next, block, i) => addContent(next, slideId, block, i === 0 ? slotId : null), d)
+    const placed = place(deck)
+    update(place)
+    const landed = slotsInOrder(placed.slides.find((s) => s.id === slideId)?.root ?? slide.root).find((s) => s.block === blocks[0])
+    if (landed) setSelectedSlotId(landed.id)
+    if (placed.shelf.length > deck.shelf.length) setPanel({ open: true, tab: 'shelf' })
+  })
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const data = e.clipboardData
+      if (!data || data.types.includes('text/plain')) return
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const images = Array.from(data.files).filter((file) => file.type.startsWith('image/'))
+      if (!images.length) return
+      e.preventDefault()
+      void pasteImages(images)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
   }, [])
 
   const editRoot = (edit: Parameters<typeof editLayout>[2]) => update((d) => editLayout(d, slide.id, edit))

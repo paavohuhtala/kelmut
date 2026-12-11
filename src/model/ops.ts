@@ -115,6 +115,23 @@ export function applyLayout(deck: Deck, slideId: string, layout: LayoutId): Deck
 
 export const emptySlotFor = (slide: Slide, block: Block) => slotsInOrder(slide.root).find((s) => !s.block && accepts(s, block.kind))
 
+/** Where new content goes: the given area when it is empty or holds the same kind, else the first empty area that takes it. */
+export function placementFor(slide: Slide, block: Block, slotId?: string | null) {
+  const slot = slotId ? findSlot(slide.root, slotId) : undefined
+  if (slot && accepts(slot, block.kind) && (!slot.block || slot.block.kind === block.kind)) return slot
+  return emptySlotFor(slide, block)
+}
+
+/** Adds new content to a slide where `placementFor` puts it, or to the shelf when no area takes it. Content it replaces goes to the shelf. */
+export function addContent(deck: Deck, slideId: string, block: Block, slotId?: string | null): Deck {
+  const slide = slideById(deck, slideId)
+  if (!slide) return deck
+  const target = placementFor(slide, block, slotId)
+  if (!target) return addToShelf(deck, slideId, block)
+  const replaced = target.block ? toShelf(deck, slide, [target.block]) : []
+  return { ...replaceSlide(deck, { ...slide, root: setBlock(slide.root, target.id, block) }), shelf: [...deck.shelf, ...replaced] }
+}
+
 export function addToShelf(deck: Deck, slideId: string, block: Block): Deck {
   const slide = slideById(deck, slideId)
   return slide ? { ...deck, shelf: [...deck.shelf, ...toShelf(deck, slide, [block])] } : deck

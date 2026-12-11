@@ -126,3 +126,42 @@ test('pastes plain text lists as lists', async ({ page }) => {
   await pasteInto(page, { 'text/plain': 'Bring\n- rope\n- lamp' })
   await expect(area(page, 1).locator('li')).toHaveText(['rope', 'lamp'])
 })
+
+test('shrinking keeps the theme sizes for text that fits them', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await area(page, 1).getByRole('button', { name: 'Add text' }).click()
+  await page.keyboard.type('Short')
+  await page.getByRole('checkbox', { name: 'Shrink text to fit' }).check()
+  await expect(area(page, 1).locator('.fit')).toHaveAttribute('data-fit', '0')
+  await expect(area(page, 1).locator('.fit')).not.toHaveAttribute('style', /--fit/)
+})
+
+test('warns about text that does not fit, and shrinks it on request', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await area(page, 1).getByRole('button', { name: 'Add text' }).click()
+  await pasteInto(page, { 'text/plain': Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join('\n') })
+  const warning = area(page, 1).getByRole('status')
+  await expect(warning).toHaveText("Text doesn't fitShrink to fit")
+  const text = area(page, 1).locator('.fit')
+  const fits = () => text.evaluate((el) => el.scrollHeight <= (el.closest('.slot')?.clientHeight ?? 0) + 1)
+  expect(await fits()).toBe(false)
+
+  const lastStep = await text.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--fit')))
+  await warning.getByRole('button', { name: 'Shrink to fit' }).click()
+  await expect(warning).toHaveCount(0)
+  expect(await fits()).toBe(true)
+  expect(await text.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--fit')))).toBeLessThan(lastStep)
+  await expect(page.getByRole('checkbox', { name: 'Shrink text to fit' })).toBeChecked()
+  await expect(page.locator('.thumb.is-current .fit')).toHaveAttribute('style', /--fit/)
+
+  await page.getByRole('checkbox', { name: 'Shrink text to fit' }).uncheck()
+  await expect(warning).toBeVisible()
+})
+
+test('still warns when even the smallest text does not fit, without offering to shrink', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await area(page, 1).getByRole('button', { name: 'Add text' }).click()
+  await pasteInto(page, { 'text/plain': Array.from({ length: 3000 }, (_, i) => `Line ${i + 1}`).join('\n') })
+  await page.getByRole('checkbox', { name: 'Shrink text to fit' }).check()
+  await expect(area(page, 1).getByRole('status')).toHaveText("Text doesn't fit")
+})

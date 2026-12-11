@@ -1,4 +1,5 @@
 import type { CSSProperties, ElementType, ReactNode, Ref } from 'react'
+import { TriangleAlert } from 'lucide-react'
 import { isRich, richKindOf, type Block, type RichBlock } from '../model/types'
 import { useAssetUrl } from '../storage/assets'
 import { RichEditor } from '../text/RichEditor'
@@ -20,6 +21,25 @@ const placeholders: Record<RichBlock['kind'], string> = { heading: 'Heading', te
 function EditableBlock(props: Props) {
   const { fragment, undoManager, updateBlock } = useEditing()
   const { block } = props
+  const overflowWarning = () =>
+    block.kind !== 'image' && (
+      <output className="fit-warning">
+        <TriangleAlert size={14} strokeWidth={2} aria-hidden />
+        Text doesn't fit
+        {!block.shrinkToFit && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              updateBlock({ ...block, shrinkToFit: true })
+            }}
+          >
+            Shrink to fit
+          </button>
+        )}
+      </output>
+    )
   const shared = isRich(block) ? fragment(block.id) : undefined
   return (
     <BlockContent
@@ -38,6 +58,7 @@ function EditableBlock(props: Props) {
           />
         ) : null
       }
+      overflowWarning={overflowWarning}
       plain={(as, value, className, placeholder, onCommit) => (
         <PlainField
           as={as}
@@ -52,6 +73,8 @@ function EditableBlock(props: Props) {
 }
 
 type Slots = {
+  /** Shown over text that doesn't fit its area. */
+  overflowWarning?: () => ReactNode
   /** Replaces static rich text with an editor. Returns null to keep the static text. */
   rich?: (as: ElementType, className: string, refit: () => void) => ReactNode
   /** Replaces a plain text value with an editable field. `onCommit` returns the changed block. */
@@ -64,8 +87,12 @@ type Slots = {
   ) => ReactNode
 }
 
-function BlockContent({ block, emphasis, subheading, rich, plain }: Props & Slots) {
-  const { ref, overflow, fit } = useTextFit(block.kind === 'image' ? null : block.kind === 'code' ? block.code : block.content)
+function BlockContent({ block, emphasis, subheading, rich, plain, overflowWarning }: Props & Slots) {
+  const { ref, overflow, fit } = useTextFit(
+    block.kind === 'image' ? null : block.kind === 'code' ? block.code : block.content,
+    block.kind !== 'image' && !!block.shrinkToFit,
+  )
+  const warning = overflow && overflowWarning?.()
   const richText = (as: ElementType, className: string) => {
     const editor = isRich(block) && rich?.(as, className, fit)
     if (editor) return editor
@@ -87,30 +114,42 @@ function BlockContent({ block, emphasis, subheading, rich, plain }: Props & Slot
   switch (block.kind) {
     case 'heading':
       return (
-        <Fitted ref={ref} overflow={overflow}>
-          {richText(subheading ? 'h3' : emphasis ? 'h1' : 'h2', 'b-heading')}
-        </Fitted>
+        <>
+          <Fitted ref={ref} overflow={overflow}>
+            {richText(subheading ? 'h3' : emphasis ? 'h1' : 'h2', 'b-heading')}
+          </Fitted>
+          {warning}
+        </>
       )
     case 'text':
       return (
-        <Fitted ref={ref} overflow={overflow}>
-          {richText('div', 'b-text')}
-        </Fitted>
+        <>
+          <Fitted ref={ref} overflow={overflow}>
+            {richText('div', 'b-text')}
+          </Fitted>
+          {warning}
+        </>
       )
     case 'quote':
       return (
-        <Fitted ref={ref} overflow={overflow}>
-          <blockquote className="b-quote">
-            {richText('div', 'b-quote-text')}
-            {plainText('footer', block.attribution, undefined, 'Attribution', (attribution) => ({ ...block, attribution }))}
-          </blockquote>
-        </Fitted>
+        <>
+          <Fitted ref={ref} overflow={overflow}>
+            <blockquote className="b-quote">
+              {richText('div', 'b-quote-text')}
+              {plainText('footer', block.attribution, undefined, 'Attribution', (attribution) => ({ ...block, attribution }))}
+            </blockquote>
+          </Fitted>
+          {warning}
+        </>
       )
     case 'code':
       return (
-        <Fitted ref={ref} overflow={overflow} className="b-code-fit">
-          {plainText('pre', block.code, 'b-code', 'Code', (code) => ({ ...block, code }))}
-        </Fitted>
+        <>
+          <Fitted ref={ref} overflow={overflow} className="b-code-fit">
+            {plainText('pre', block.code, 'b-code', 'Code', (code) => ({ ...block, code }))}
+          </Fitted>
+          {warning}
+        </>
       )
     case 'image':
       return (

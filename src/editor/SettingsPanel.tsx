@@ -93,6 +93,11 @@ function AreaSettings({ slot, onBlock, onEdge, onAlign }: Omit<Props, 'slide' | 
         ]}
         onChange={onAlign}
       />
+      <Check
+        label="Shrink text to fit"
+        checked={!!block.shrinkToFit}
+        onChange={(on) => onBlock({ ...block, shrinkToFit: on || undefined })}
+      />
       {reveal}
     </Section>
   )

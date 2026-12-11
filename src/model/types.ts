@@ -9,14 +9,19 @@ export type Anchor = `${'top' | 'center' | 'bottom'} ${'left' | 'center' | 'righ
 
 /** `reveal` holds the block back in a presentation until the next click. */
 type BlockBase = { id: string; reveal?: boolean }
+/**
+ * Text that doesn't fit steps down the theme's type scale and then overflows, which keeps sizes consistent across
+ * slides. `shrinkToFit` lets it get as small as it needs to instead.
+ */
+type TextSizing = { shrinkToFit?: boolean }
 
 export type Block = BlockBase &
   (
-    | { kind: 'heading'; content: RichDoc }
-    | { kind: 'text'; content: RichDoc }
+    | ({ kind: 'heading'; content: RichDoc } & TextSizing)
+    | ({ kind: 'text'; content: RichDoc } & TextSizing)
     | { kind: 'image'; src: string; alt: string; caption?: string; fit?: ImageFit; anchor?: Anchor }
-    | { kind: 'quote'; content: RichDoc; attribution: string }
-    | { kind: 'code'; code: string }
+    | ({ kind: 'quote'; content: RichDoc; attribution: string } & TextSizing)
+    | ({ kind: 'code'; code: string } & TextSizing)
   )
 
 export type RichBlock = Extract<Block, { content: RichDoc }>

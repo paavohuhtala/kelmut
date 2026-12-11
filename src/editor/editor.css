@@ -271,6 +271,41 @@
   outline-offset: 0;
 }
 
+/* Over the area's text, so it shows where the overflow is. */
+.fit-warning {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 3px 3px 8px;
+  border-radius: 6px;
+  background: var(--ui-surface);
+  box-shadow:
+    0 0 0 1px var(--ui-line),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+  color: var(--ui-text);
+  font: 500 12px/1.2 var(--ui-font);
+  white-space: nowrap;
+}
+.fit-warning svg {
+  color: var(--ui-warning);
+}
+.fit-warning button {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ui-hover);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.fit-warning button:hover {
+  background: var(--ui-line);
+}
+
 /* Editing content */
 .slot-add {
   display: flex;

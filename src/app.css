@@ -8,7 +8,9 @@
   --ui-accent: #0b63ce;
   --ui-accent-soft: rgba(11, 99, 206, 0.12);
   --ui-danger: #c62828;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ui-warning: #b45309;
+  --ui-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--ui-font);
   font-size: 13px;
   color: var(--ui-text);
   background: var(--ui-bg);

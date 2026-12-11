@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, type MouseEvent } from 'react'
 import type { UndoManager, XmlFragment } from 'yjs'
 import type { Block, Size, SlotNode } from '../model/types'
 
@@ -21,6 +21,8 @@ export type Editing = {
   /** Whether what is being dragged can land in this area. */
   canDrop: (slot: SlotNode) => boolean
   drop: (slot: SlotNode) => void
+  /** Opens the area's context menu. */
+  openAreaMenu: (e: MouseEvent, slot: SlotNode) => void
   /** The live text of a rich block. */
   fragment: (blockId: string) => XmlFragment | undefined
   undoManager: UndoManager

@@ -14,8 +14,11 @@ import type { RichKind } from './richDoc'
 import { schemaFor } from './schema'
 import { redo, undo, undoSelection } from './undo'
 
-/** Asks the rich text in an area to clear its formatting, for menus outside the editor. */
-export const CLEAR_FORMATTING = 'kelmut-clear-formatting'
+const CLEAR_FORMATTING = 'kelmut-clear-formatting'
+
+/** Clears formatting in an area's text from outside the editor: the selection's, or all of it with nothing selected. */
+export const clearFormatting = (slotId: string) =>
+  document.querySelectorAll(`[data-slot-id="${CSS.escape(slotId)}"] .rich`).forEach((el) => el.dispatchEvent(new Event(CLEAR_FORMATTING)))
 
 type Props = {
   fragment: XmlFragment

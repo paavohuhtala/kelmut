@@ -123,7 +123,7 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
 
 /** Areas are tab stops in layout order. Focus selects, Enter goes into the content, Escape comes back out. */
 function EditableSlot({ slot, className, content }: { slot: SlotNode; className: string; content: ReactNode }) {
-  const { selectedSlotId, selectSlot, clearArea, draggingSlotId, startAreaDrag, endDrag, canDrop, drop } = useEditing()
+  const { selectedSlotId, selectSlot, clearArea, draggingSlotId, startAreaDrag, endDrag, canDrop, drop, openAreaMenu } = useEditing()
   const [over, setOver] = useState(false)
   const { block } = slot
   const classes = [
@@ -147,6 +147,12 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       }}
       onFocus={(e) => {
         if (e.target === e.currentTarget) selectSlot(slot.id)
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        selectSlot(slot.id)
+        openAreaMenu(e, slot)
       }}
       onDragOver={(e) => {
         if (!canDrop(slot)) return

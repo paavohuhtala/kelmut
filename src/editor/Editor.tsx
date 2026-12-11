@@ -1,9 +1,11 @@
 import { PanelRight, SquareSplitHorizontal } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import {
   applyLayout,
   blankLike,
+  deleteSlide,
   discardFromShelf,
+  duplicateOf,
   displacesContent,
   editLayout,
   emptySlotFor,
@@ -30,14 +32,26 @@ import {
   swapBlocks,
 } from '../model/tree'
 import { sampleDeck } from '../model/sample'
-import type { Deck, ShelfItem, Slide as SlideData, ThemeId } from '../model/types'
+import {
+  canBleed,
+  isRich,
+  type Deck,
+  type LayoutNode,
+  type ShelfItem,
+  type Slide as SlideData,
+  type SlotNode,
+  type ThemeId,
+} from '../model/types'
 import { Presenter } from '../present/Presenter'
 import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
 import { useDeckStore } from '../store/useDeckStore'
+import { hasFormatting } from '../text/richDoc'
+import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
 import { ThemeContext } from '../themes'
+import { ContextMenu, menuPoint, type MenuItem, type Point } from './ContextMenu'
 import { DeckBar } from './DeckBar'
 import type { Drag } from './drag'
 import { isTyping } from './keys'
@@ -51,6 +65,9 @@ import { SplitSurface } from './SplitSurface'
 import type { SplitTarget } from './splitTargets'
 import { ThemeGallery } from './ThemeGallery'
 import './editor.css'
+
+const focusArea = (slotId: string) =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`.canvas-slide [data-slot-id="${CSS.escape(slotId)}"]`)?.focus())
 
 export function EditorRoute() {
   const [deck, store] = useDeckStore('kelmut-deck', sampleDeck)
@@ -86,6 +103,7 @@ function Editor({ deck, store }: Props) {
   const [settingsOpen, setSettingsOpen] = useState(true)
   const [panel, setPanel] = useState<PanelState>({ open: false, tab: 'shelf' })
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [menu, setMenu] = useState<(Point & ({ kind: 'area'; slotId: string } | { kind: 'slide'; slideId: string })) | null>(null)
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
   const slide = slides.find((s) => s.id === currentId) ?? slides[0]
@@ -112,17 +130,97 @@ function Editor({ deck, store }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const split = (target: SplitTarget) => {
+  const editRoot = (edit: Parameters<typeof editLayout>[2]) => update((d) => editLayout(d, slide.id, edit))
+
+  /** Adds an area through `edit`, which places it under the id it is given, and selects it. */
+  const addArea = (edit: (root: LayoutNode, created: string) => LayoutNode) => {
     const created = newId('s')
-    update((d) =>
-      editLayout(d, slide.id, (root) =>
-        target.kind === 'insert'
-          ? insertArea(root, target.splitId, target.index, target.likeSlotId, created)
-          : splitArea(root, target.slotId, target.dir, target.fraction, created),
-      ),
-    )
+    editRoot((root) => edit(root, created))
     setSelectedSlotId(created)
+    return created
   }
+
+  const split = (target: SplitTarget) =>
+    addArea((root, created) =>
+      target.kind === 'insert'
+        ? insertArea(root, target.splitId, target.index, target.likeSlotId, created)
+        : splitArea(root, target.slotId, target.dir, target.fraction, created),
+    )
+
+  const areaMenu = (slot: SlotNode): MenuItem[][] => {
+    const { block } = slot
+    const content: MenuItem[] = []
+    if (block && isRich(block))
+      content.push({ label: 'Clear formatting', disabled: !hasFormatting(block.content), onSelect: () => clearFormatting(slot.id) })
+    const splitHalf = (dir: 'row' | 'col') => () => focusArea(addArea((root, created) => splitArea(root, slot.id, dir, 0.5, created)))
+    const area: MenuItem[] = [
+      { label: 'Split into columns', onSelect: splitHalf('row') },
+      { label: 'Split into rows', onSelect: splitHalf('col') },
+    ]
+    if (block) {
+      area.push({
+        label: 'Move to shelf',
+        onSelect: () => {
+          update((d) => moveToShelf(d, slide.id, slot.id))
+          setPanel({ open: true, tab: 'shelf' })
+        },
+      })
+      area.push({ label: 'Clear area', shortcut: 'Del', onSelect: () => editRoot((root) => setBlock(root, slot.id, null)) })
+    }
+    if (canBleed(block)) {
+      const bleeding = slot.edge === 'bleed'
+      area.push({
+        label: bleeding ? 'Keep within margins' : 'Extend to edges',
+        onSelect: () => editRoot((root) => setEdge(root, slot.id, bleeding ? 'inset' : 'bleed')),
+      })
+    }
+    area.push({
+      label: 'Remove area',
+      shortcut: block ? undefined : 'Del',
+      onSelect: () => {
+        editRoot((root) => removeArea(root, slot.id))
+        setSelectedSlotId(null)
+      },
+    })
+    return [content, area]
+  }
+
+  const openSlideMenu = (e: MouseEvent, target: SlideData) => {
+    e.preventDefault()
+    selectSlide(target.id)
+    setMenu({ ...menuPoint(e), kind: 'slide', slideId: target.id })
+  }
+
+  const slideMenu = (target: SlideData): MenuItem[][] => {
+    const index = slides.findIndex((s) => s.id === target.id)
+    return [
+      [
+        { label: 'New slide before', onSelect: () => insertSlideAt(index, blankLike(target)) },
+        { label: 'New slide after', onSelect: () => insertSlideAt(index + 1, blankLike(target)) },
+      ],
+      [
+        { label: 'Duplicate slide', onSelect: () => insertSlideAt(index + 1, duplicateOf(target)) },
+        {
+          label: target.hidden ? 'Show slide' : 'Hide slide',
+          onSelect: () => update((d) => setSlideFields(d, target.id, { hidden: !target.hidden })),
+        },
+      ],
+      [
+        {
+          label: 'Delete slide',
+          disabled: slides.length === 1,
+          onSelect: () => {
+            update((d) => deleteSlide(d, target.id))
+            selectSlide(slides[index === 0 ? 1 : index - 1].id)
+          },
+        },
+      ],
+    ]
+  }
+
+  const menuSlot = menu?.kind === 'area' ? findSlot(slide.root, menu.slotId) : undefined
+  const menuSlide = menu?.kind === 'slide' ? slides.find((s) => s.id === menu.slideId) : undefined
+  const menuGroups = menuSlot ? areaMenu(menuSlot) : menuSlide ? slideMenu(menuSlide) : null
 
   const selectedSlot = selectedSlotId ? findSlot(slide.root, selectedSlotId) : undefined
 
@@ -163,6 +261,7 @@ function Editor({ deck, store }: Props) {
         setDrag(null)
         setSelectedSlotId(slot.id)
       },
+      openAreaMenu: (e, slot) => setMenu({ ...menuPoint(e), kind: 'area', slotId: slot.id }),
       fragment: store.fragment,
       undoManager: store.undoManager,
     }),
@@ -174,11 +273,12 @@ function Editor({ deck, store }: Props) {
     setSelectedSlotId(null)
   }
 
-  const addSlide = () => {
-    const added = blankLike(slides[slides.length - 1])
-    update((d) => insertSlide(d, d.slides.length, added))
+  const insertSlideAt = (index: number, added: SlideData) => {
+    update((d) => insertSlide(d, index, added))
     selectSlide(added.id)
   }
+
+  const addSlide = () => insertSlideAt(slides.length, blankLike(slides[slides.length - 1]))
 
   const gallerySamples = slides.slice(0, 2)
 
@@ -206,6 +306,7 @@ function Editor({ deck, store }: Props) {
           currentId={slide.id}
           onSelect={selectSlide}
           onAdd={addSlide}
+          onContextMenu={openSlideMenu}
           canDropOn={(target) => drag?.kind === 'shelf' && !!emptySlotFor(target, drag.block)}
           onDropOn={(target) => {
             if (drag?.kind === 'shelf') update((d) => placeFromShelf(d, drag.block.id, target.id))
@@ -295,6 +396,7 @@ function Editor({ deck, store }: Props) {
           />
         )}
       </div>
+      {menu && menuGroups && <ContextMenu at={menu} groups={menuGroups} onClose={() => setMenu(null)} />}
       {presenting && (
         <ThemeContext value={deck.theme}>
           <Presenter

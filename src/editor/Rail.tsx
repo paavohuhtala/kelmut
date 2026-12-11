@@ -1,5 +1,5 @@
 import { EyeOff, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import type { Slide } from '../model/types'
 import { Thumbnail } from './Thumbnail'
 
@@ -11,9 +11,10 @@ type Props = {
   /** Whether what is being dragged can land on this slide. */
   canDropOn: (slide: Slide) => boolean
   onDropOn: (slide: Slide) => void
+  onContextMenu: (e: MouseEvent, slide: Slide) => void
 }
 
-export function Rail({ slides, currentId, onSelect, onAdd, canDropOn, onDropOn }: Props) {
+export function Rail({ slides, currentId, onSelect, onAdd, canDropOn, onDropOn, onContextMenu }: Props) {
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const current = Math.max(
     0,
@@ -45,6 +46,7 @@ export function Rail({ slides, currentId, onSelect, onAdd, canDropOn, onDropOn }
               tabIndex={i === current ? 0 : -1}
               aria-label={`Slide ${i + 1}${slide.hidden ? ', hidden' : ''}`}
               onClick={() => onSelect(slide.id)}
+              onContextMenu={(e) => onContextMenu(e, slide)}
               onKeyDown={(e) => {
                 const last = slides.length - 1
                 const next = { ArrowUp: current - 1, ArrowDown: current + 1, Home: 0, End: last }[e.key]

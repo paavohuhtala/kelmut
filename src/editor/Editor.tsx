@@ -31,6 +31,7 @@ import {
   splitArea,
   swapBlocks,
 } from '../model/tree'
+import { layoutIds, layoutNames, layoutOf, type LayoutId } from '../model/layouts'
 import { sampleDeck } from '../model/sample'
 import {
   canBleed,
@@ -50,7 +51,8 @@ import { useDeckStore } from '../store/useDeckStore'
 import { hasFormatting } from '../text/richDoc'
 import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
-import { ThemeContext } from '../themes'
+import { ThemeContext, themes } from '../themes'
+import { CommandPalette, type CommandGroup } from './CommandPalette'
 import { ContextMenu, menuPoint, type MenuItem, type Point } from './ContextMenu'
 import { DeckBar } from './DeckBar'
 import type { Drag } from './drag'
@@ -65,6 +67,8 @@ import { SplitSurface } from './SplitSurface'
 import type { SplitTarget } from './splitTargets'
 import { ThemeGallery } from './ThemeGallery'
 import './editor.css'
+
+const modKey = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
 
 const focusArea = (slotId: string) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`.canvas-slide [data-slot-id="${CSS.escape(slotId)}"]`)?.focus())
@@ -103,6 +107,7 @@ function Editor({ deck, store }: Props) {
   const [settingsOpen, setSettingsOpen] = useState(true)
   const [panel, setPanel] = useState<PanelState>({ open: false, tab: 'shelf' })
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const [menu, setMenu] = useState<(Point & ({ kind: 'area'; slotId: string } | { kind: 'slide'; slideId: string })) | null>(null)
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
@@ -123,7 +128,12 @@ function Editor({ deck, store }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSplitting(false)
+      const key = e.key.toLowerCase()
+      // Rich text takes Ctrl+K for links and marks the event as handled.
+      if ((e.ctrlKey || e.metaKey) && key === 'k' && !e.defaultPrevented) {
+        e.preventDefault()
+        setPaletteOpen(true)
+      } else if (e.key === 'Escape') setSplitting(false)
       else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) setSplitting((on) => !on)
     }
     window.addEventListener('keydown', onKey)
@@ -280,6 +290,54 @@ function Editor({ deck, store }: Props) {
 
   const addSlide = () => insertSlideAt(slides.length, blankLike(slides[slides.length - 1]))
 
+  const pickLayout = (layout: LayoutId) => {
+    setSelectedSlotId(null)
+    if (displacesContent(slide, layout)) setPanel({ open: true, tab: 'shelf' })
+    update((d) => applyLayout(d, slide.id, layout))
+  }
+
+  const pickTheme = (theme: ThemeId) => update((d) => setTheme(d, theme))
+
+  const paletteGroups = (): CommandGroup[] => {
+    const currentLayout = layoutOf(slide.root)
+    return [
+      ...(selectedSlot ? [{ name: 'Area', commands: areaMenu(selectedSlot).flat() }] : []),
+      { name: 'Slide', commands: slideMenu(slide).flat() },
+      {
+        name: 'Layout',
+        commands: layoutIds.filter((id) => id !== currentLayout).map((id) => ({ label: layoutNames[id], onSelect: () => pickLayout(id) })),
+      },
+      {
+        name: 'Theme',
+        commands: themes.filter((t) => t.id !== deck.theme).map((t) => ({ label: t.name, onSelect: () => pickTheme(t.id) })),
+      },
+      {
+        name: 'View',
+        commands: [
+          { label: 'Present', onSelect: () => setPresenting(true) },
+          splitting
+            ? { label: 'Stop splitting', shortcut: 'Esc', onSelect: () => setSplitting(false) }
+            : { label: 'Split', shortcut: 'S', onSelect: () => setSplitting(true) },
+          { label: settingsOpen ? 'Hide settings' : 'Show settings', onSelect: () => setSettingsOpen(!settingsOpen) },
+          { label: 'Show shelf', disabled: panel.open && panel.tab === 'shelf', onSelect: () => setPanel({ open: true, tab: 'shelf' }) },
+          {
+            label: 'Show speaker notes',
+            disabled: panel.open && panel.tab === 'notes',
+            onSelect: () => setPanel({ open: true, tab: 'notes' }),
+          },
+          { label: 'Collapse panel', disabled: !panel.open, onSelect: () => setPanel({ ...panel, open: false }) },
+        ],
+      },
+      {
+        name: 'Edit',
+        commands: [
+          { label: 'Undo', shortcut: `${modKey}Z`, disabled: !store.undoManager.canUndo(), onSelect: () => undo(store.undoManager) },
+          { label: 'Redo', shortcut: `${modKey}Y`, disabled: !store.undoManager.canRedo(), onSelect: () => redo(store.undoManager) },
+        ],
+      },
+    ]
+  }
+
   const gallerySamples = slides.slice(0, 2)
 
   return (
@@ -295,7 +353,7 @@ function Editor({ deck, store }: Props) {
               onPreview={setPreviewTheme}
               onPick={(theme) => {
                 setPreviewTheme(null)
-                update((d) => setTheme(d, theme))
+                pickTheme(theme)
               }}
             />
           }
@@ -322,9 +380,7 @@ function Editor({ deck, store }: Props) {
                 onPreview={setPreviewSlide}
                 onPick={(layout) => {
                   setPreviewSlide(null)
-                  setSelectedSlotId(null)
-                  if (displacesContent(slide, layout)) setPanel({ open: true, tab: 'shelf' })
-                  update((d) => applyLayout(d, slide.id, layout))
+                  pickLayout(layout)
                 }}
               />
               <button
@@ -396,6 +452,7 @@ function Editor({ deck, store }: Props) {
           />
         )}
       </div>
+      {paletteOpen && <CommandPalette groups={paletteGroups()} onClose={() => setPaletteOpen(false)} />}
       {menu && menuGroups && <ContextMenu at={menu} groups={menuGroups} onClose={() => setMenu(null)} />}
       {presenting && (
         <ThemeContext value={deck.theme}>

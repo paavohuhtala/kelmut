@@ -884,3 +884,68 @@ div.field > .field-label {
   font: inherit;
   color: var(--ui-muted);
 }
+
+/* Command palette */
+.palette {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(440px, calc(100vh - 120px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  box-shadow:
+    0 0 0 1px var(--ui-line),
+    0 16px 40px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+.palette::backdrop {
+  background: rgba(20, 24, 30, 0.18);
+}
+.palette-input {
+  flex: none;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--ui-line);
+  font: inherit;
+  font-size: 15px;
+  color: inherit;
+  background: none;
+  outline: none;
+}
+.palette-list {
+  overflow-y: auto;
+  padding: 4px 6px 8px;
+}
+.palette-group {
+  padding: 10px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+.palette-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.palette-option[aria-selected='true'] {
+  background: var(--ui-accent-soft);
+}
+.palette-option kbd {
+  font: inherit;
+  color: var(--ui-muted);
+}
+.palette-empty {
+  margin: 0;
+  padding: 16px 10px;
+  color: var(--ui-muted);
+}

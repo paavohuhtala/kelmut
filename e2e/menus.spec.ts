@@ -12,7 +12,8 @@ test.beforeEach(async ({ page }) => {
 test('opens the area menu from the keyboard, splits, and focuses the new area', async ({ page }) => {
   await areas(page).nth(1).focus()
   await page.keyboard.press('Shift+F10')
-  await expect(item(page, 'Split into columns')).toBeFocused()
+  await expect(item(page, 'Cut')).toBeFocused()
+  await item(page, 'Split into columns').focus()
   await page.keyboard.press('Enter')
   await expect(menu(page)).toHaveCount(0)
   await expect(areas(page)).toHaveCount(3)

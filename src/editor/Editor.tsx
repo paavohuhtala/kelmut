@@ -60,7 +60,7 @@ import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
 import { ThemeContext, themes } from '../themes'
 import { CommandPalette, type CommandGroup } from './CommandPalette'
-import { readClip, writeClip, type Clip } from './clipboard'
+import { clipFormats, loneImageTypes, readClip, readClipboard, writeClipboard, type Clip } from './clipboard'
 import { ContextMenu, menuPoint, type MenuItem, type Point } from './ContextMenu'
 import { DeckBar } from './DeckBar'
 import type { Drag } from './drag'
@@ -183,106 +183,6 @@ function Editor({ deck, store }: Props) {
         : splitArea(root, target.slotId, target.dir, target.fraction, created),
     )
 
-  const areaMenu = (slot: SlotNode): MenuItem[][] => {
-    const { block } = slot
-    const content: MenuItem[] = []
-    if (block && isRich(block))
-      content.push({ label: 'Clear formatting', disabled: !hasFormatting(block.content), onSelect: () => clearFormatting(slot.id) })
-    const splitHalf = (dir: 'row' | 'col') => () => focusArea(addArea((root, created) => splitArea(root, slot.id, dir, 0.5, created)))
-    const area: MenuItem[] = [
-      { label: 'Split into columns', onSelect: splitHalf('row') },
-      { label: 'Split into rows', onSelect: splitHalf('col') },
-    ]
-    if (block) {
-      area.push(
-        {
-          label: 'Swap with previous area',
-          shortcut: `${altKey}↑`,
-          disabled: !swapNeighbour(slide.root, slot.id, -1),
-          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, -1, setSelectedSlotId),
-        },
-        {
-          label: 'Swap with next area',
-          shortcut: `${altKey}↓`,
-          disabled: !swapNeighbour(slide.root, slot.id, 1),
-          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, 1, setSelectedSlotId),
-        },
-      )
-      area.push({
-        label: 'Move to shelf',
-        onSelect: () => {
-          update((d) => moveToShelf(d, slide.id, slot.id))
-          setPanel({ open: true, tab: 'shelf' })
-        },
-      })
-      area.push({ label: 'Clear area', shortcut: 'Del', onSelect: () => editRoot((root) => setBlock(root, slot.id, null)) })
-    }
-    if (canBleed(block)) {
-      const bleeding = slot.edge === 'bleed'
-      area.push({
-        label: bleeding ? 'Keep within margins' : 'Extend to edges',
-        onSelect: () => editRoot((root) => setEdge(root, slot.id, bleeding ? 'inset' : 'bleed')),
-      })
-    }
-    area.push({
-      label: 'Remove area',
-      shortcut: block ? undefined : 'Del',
-      onSelect: () => {
-        editRoot((root) => removeArea(root, slot.id))
-        setSelectedSlotId(null)
-      },
-    })
-    return [content, area]
-  }
-
-  const openSlideMenu = (e: MouseEvent, target: SlideData) => {
-    e.preventDefault()
-    selectSlide(target.id)
-    setMenu({ ...menuPoint(e), kind: 'slide', slideId: target.id })
-  }
-
-  const slideMenu = (target: SlideData): MenuItem[][] => {
-    const index = slides.findIndex((s) => s.id === target.id)
-    return [
-      [
-        { label: 'New slide before', onSelect: () => insertSlideAt(index, blankLike(target)) },
-        { label: 'New slide after', onSelect: () => insertSlideAt(index + 1, blankLike(target)) },
-      ],
-      [
-        {
-          label: 'Move up',
-          shortcut: `${altKey}↑`,
-          disabled: index === 0,
-          onSelect: () => update((d) => moveSlide(d, target.id, index - 1)),
-        },
-        {
-          label: 'Move down',
-          shortcut: `${altKey}↓`,
-          disabled: index === slides.length - 1,
-          onSelect: () => update((d) => moveSlide(d, target.id, index + 1)),
-        },
-      ],
-      [
-        { label: 'Duplicate slide', onSelect: () => insertSlideAt(index + 1, duplicateOf(target)) },
-        {
-          label: target.hidden ? 'Show slide' : 'Hide slide',
-          onSelect: () => update((d) => setSlideFields(d, target.id, { hidden: !target.hidden })),
-        },
-      ],
-      [
-        {
-          label: 'Delete slide',
-          disabled: slides.length === 1,
-          onSelect: () => removeSlide(target),
-        },
-      ],
-    ]
-  }
-
-  const menuSlot = menu?.kind === 'area' ? findSlot(slide.root, menu.slotId) : undefined
-  const menuSlide = menu?.kind === 'slide' ? slides.find((s) => s.id === menu.slideId) : undefined
-  const menuGroups = menuSlot ? areaMenu(menuSlot) : menuSlide ? slideMenu(menuSlide) : null
-
   const selectedSlot = selectedSlotId ? findSlot(slide.root, selectedSlotId) : undefined
 
   // Shelved content goes to the selected area when it takes that kind, otherwise to the first empty area that does.
@@ -371,40 +271,74 @@ function Editor({ deck, store }: Props) {
     return selectedSlot?.block ? { kind: 'block', block: selectedSlot.block } : null
   }
 
+  /** Removes what was cut: an area's content, or a slide unless it is the last one. */
+  const removeCut = (clip: Clip, slotId: string | null) => {
+    if (clip.kind === 'block' && slotId) editRoot((root) => setBlock(root, slotId, null))
+    else if (clip.kind === 'slide' && slides.length > 1) removeSlide(clip.slide)
+  }
+
+  const pasteClip = (clip: Clip) => {
+    if (clip.kind === 'slide') insertSlideAt(slides.findIndex((s) => s.id === slide.id) + 1, clip.slide)
+    else addBlocks([clip.block])
+  }
+
+  const pasteImages = async (images: Blob[]) => {
+    const picked = await Promise.all(images.map(readImageFile))
+    addBlocks(picked.map((p) => imageBlock(p.src, p.alt)))
+  }
+
   const onCopy = useEffectEvent((e: ClipboardEvent, cut: boolean) => {
     const clip = e.clipboardData && clipOfFocus()
     if (!clip || !e.clipboardData) return
     e.preventDefault()
-    writeClip(e.clipboardData, clip)
-    if (!cut) return
-    if (clip.kind === 'block' && selectedSlot) editRoot((root) => setBlock(root, selectedSlot.id, null))
-    else if (clip.kind === 'slide' && slides.length > 1) removeSlide(slide)
+    for (const [type, value] of Object.entries(clipFormats(clip))) e.clipboardData.setData(type, value)
+    if (cut) removeCut(clip, selectedSlotId)
   })
 
-  const onPaste = useEffectEvent(async (e: ClipboardEvent) => {
+  const onPaste = useEffectEvent((e: ClipboardEvent) => {
     const data = e.clipboardData
     const focused = document.activeElement
     if (!data || focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) return
-    const clip = readClip(data)
+    const clip = readClip(data.getData('text/html'))
     if (clip) {
       if (isTyping(focused)) return
       e.preventDefault()
-      if (clip.kind === 'slide') insertSlideAt(slides.findIndex((s) => s.id === slide.id) + 1, clip.slide)
-      else addBlocks([clip.block])
+      pasteClip(clip)
       return
     }
-    // Images come alone from screenshots and image files. With text alongside, the text is what was copied.
-    const images = data.types.includes('text/plain') ? [] : Array.from(data.files).filter((file) => file.type.startsWith('image/'))
+    // A paste event lists files under one "Files" type, so their own types say which are images.
+    const images = loneImageTypes([...data.types, ...Array.from(data.files, (file) => file.type)]).length
+      ? Array.from(data.files).filter((file) => file.type.startsWith('image/'))
+      : []
     if (!images.length) return
     e.preventDefault()
-    const picked = await Promise.all(images.map(readImageFile))
-    addBlocks(picked.map((p) => imageBlock(p.src, p.alt)))
+    void pasteImages(images)
   })
+
+  const pasteFromClipboard = async () => {
+    const pasted = await readClipboard()
+    if (Array.isArray(pasted)) await pasteImages(pasted)
+    else if (pasted) pasteClip(pasted)
+  }
+
+  const clipboardItems = (clip: Clip | null, slotId: string | null): MenuItem[] => [
+    ...(clip
+      ? [
+          {
+            label: 'Cut',
+            shortcut: `${modKey}X`,
+            onSelect: () => void writeClipboard(clip).then(() => removeCut(clip, slotId)),
+          },
+          { label: 'Copy', shortcut: `${modKey}C`, onSelect: () => void writeClipboard(clip) },
+        ]
+      : []),
+    { label: 'Paste', shortcut: `${modKey}V`, onSelect: () => void pasteFromClipboard() },
+  ]
 
   useEffect(() => {
     const copy = (e: ClipboardEvent) => onCopy(e, false)
     const cut = (e: ClipboardEvent) => onCopy(e, true)
-    const paste = (e: ClipboardEvent) => void onPaste(e)
+    const paste = (e: ClipboardEvent) => onPaste(e)
     window.addEventListener('copy', copy)
     window.addEventListener('cut', cut)
     window.addEventListener('paste', paste)
@@ -414,6 +348,107 @@ function Editor({ deck, store }: Props) {
       window.removeEventListener('paste', paste)
     }
   }, [])
+
+  const areaMenu = (slot: SlotNode): MenuItem[][] => {
+    const { block } = slot
+    const content: MenuItem[] = []
+    if (block && isRich(block))
+      content.push({ label: 'Clear formatting', disabled: !hasFormatting(block.content), onSelect: () => clearFormatting(slot.id) })
+    const splitHalf = (dir: 'row' | 'col') => () => focusArea(addArea((root, created) => splitArea(root, slot.id, dir, 0.5, created)))
+    const area: MenuItem[] = [
+      { label: 'Split into columns', onSelect: splitHalf('row') },
+      { label: 'Split into rows', onSelect: splitHalf('col') },
+    ]
+    if (block) {
+      area.push(
+        {
+          label: 'Swap with previous area',
+          shortcut: `${altKey}↑`,
+          disabled: !swapNeighbour(slide.root, slot.id, -1),
+          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, -1, setSelectedSlotId),
+        },
+        {
+          label: 'Swap with next area',
+          shortcut: `${altKey}↓`,
+          disabled: !swapNeighbour(slide.root, slot.id, 1),
+          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, 1, setSelectedSlotId),
+        },
+      )
+      area.push({
+        label: 'Move to shelf',
+        onSelect: () => {
+          update((d) => moveToShelf(d, slide.id, slot.id))
+          setPanel({ open: true, tab: 'shelf' })
+        },
+      })
+      area.push({ label: 'Clear area', shortcut: 'Del', onSelect: () => editRoot((root) => setBlock(root, slot.id, null)) })
+    }
+    if (canBleed(block)) {
+      const bleeding = slot.edge === 'bleed'
+      area.push({
+        label: bleeding ? 'Keep within margins' : 'Extend to edges',
+        onSelect: () => editRoot((root) => setEdge(root, slot.id, bleeding ? 'inset' : 'bleed')),
+      })
+    }
+    area.push({
+      label: 'Remove area',
+      shortcut: block ? undefined : 'Del',
+      onSelect: () => {
+        editRoot((root) => removeArea(root, slot.id))
+        setSelectedSlotId(null)
+      },
+    })
+    return [content, clipboardItems(block ? { kind: 'block', block } : null, slot.id), area]
+  }
+
+  const openSlideMenu = (e: MouseEvent, target: SlideData) => {
+    e.preventDefault()
+    selectSlide(target.id)
+    setMenu({ ...menuPoint(e), kind: 'slide', slideId: target.id })
+  }
+
+  const slideMenu = (target: SlideData): MenuItem[][] => {
+    const index = slides.findIndex((s) => s.id === target.id)
+    return [
+      clipboardItems({ kind: 'slide', slide: target }, null),
+      [
+        { label: 'New slide before', onSelect: () => insertSlideAt(index, blankLike(target)) },
+        { label: 'New slide after', onSelect: () => insertSlideAt(index + 1, blankLike(target)) },
+      ],
+      [
+        {
+          label: 'Move up',
+          shortcut: `${altKey}↑`,
+          disabled: index === 0,
+          onSelect: () => update((d) => moveSlide(d, target.id, index - 1)),
+        },
+        {
+          label: 'Move down',
+          shortcut: `${altKey}↓`,
+          disabled: index === slides.length - 1,
+          onSelect: () => update((d) => moveSlide(d, target.id, index + 1)),
+        },
+      ],
+      [
+        { label: 'Duplicate slide', onSelect: () => insertSlideAt(index + 1, duplicateOf(target)) },
+        {
+          label: target.hidden ? 'Show slide' : 'Hide slide',
+          onSelect: () => update((d) => setSlideFields(d, target.id, { hidden: !target.hidden })),
+        },
+      ],
+      [
+        {
+          label: 'Delete slide',
+          disabled: slides.length === 1,
+          onSelect: () => removeSlide(target),
+        },
+      ],
+    ]
+  }
+
+  const menuSlot = menu?.kind === 'area' ? findSlot(slide.root, menu.slotId) : undefined
+  const menuSlide = menu?.kind === 'slide' ? slides.find((s) => s.id === menu.slideId) : undefined
+  const menuGroups = menuSlot ? areaMenu(menuSlot) : menuSlide ? slideMenu(menuSlide) : null
 
   const pickLayout = (layout: LayoutId) => {
     setSelectedSlotId(null)

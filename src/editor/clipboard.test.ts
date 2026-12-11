@@ -2,45 +2,34 @@ import { describe, expect, it } from 'vitest'
 import { headingBlock, imageBlock, textBlock } from '../model/blocks'
 import { slideFromLayout } from '../model/ops'
 import { blocksIn } from '../model/tree'
-import { clipText, readClip, writeClip } from './clipboard'
-
-function fakeClipboard() {
-  const data = new Map<string, string>()
-  return { getData: (type: string) => data.get(type) ?? '', setData: (type: string, value: string) => void data.set(type, value), data }
-}
+import { clipFormats, readClip } from './clipboard'
 
 describe('clipboard', () => {
   it('round-trips a block with a new id', () => {
-    const clipboard = fakeClipboard()
-    const block = textBlock('Hello')
-    writeClip(clipboard, { kind: 'block', block })
-    const clip = readClip(clipboard)
+    const block = textBlock('Hyvää päivää <3')
+    const clip = readClip(clipFormats({ kind: 'block', block })['text/html'])
     expect(clip?.kind === 'block' && clip.block).toEqual({ ...block, id: expect.not.stringMatching(block.id) })
   })
 
   it('round-trips a slide with new ids throughout', () => {
-    const clipboard = fakeClipboard()
     const slide = slideFromLayout('title', [headingBlock('Title'), textBlock('Sub')])
-    writeClip(clipboard, { kind: 'slide', slide })
-    const clip = readClip(clipboard)
+    const formats = clipFormats({ kind: 'slide', slide })
+    const clip = readClip(formats['text/html'])
     expect(clip?.kind).toBe('slide')
     if (clip?.kind !== 'slide') return
     expect(clip.slide.id).not.toBe(slide.id)
     expect(blocksIn(clip.slide.root).map((b) => b.id)).not.toContain(blocksIn(slide.root)[0].id)
-    expect(clipText(clip)).toBe('Title\n\nSub')
+    expect(formats['text/plain']).toBe('Title\n\nSub')
   })
 
-  it('gives other apps plain text', () => {
-    const clipboard = fakeClipboard()
-    writeClip(clipboard, { kind: 'block', block: imageBlock('asset:x', 'A harbour at dawn') })
-    expect(clipboard.getData('text/plain')).toBe('A harbour at dawn')
+  it('gives other apps readable text and HTML', () => {
+    const formats = clipFormats({ kind: 'block', block: imageBlock('asset:x', 'Boats & <nets>') })
+    expect(formats['text/plain']).toBe('Boats & <nets>')
+    expect(formats['text/html']).toContain('<p>Boats &amp; &lt;nets&gt;</p>')
   })
 
-  it('ignores clipboard content that is not a clip', () => {
-    const clipboard = fakeClipboard()
-    clipboard.setData('application/x-kelmut-clip', '{broken')
-    expect(readClip(clipboard)).toBeNull()
-    clipboard.setData('application/x-kelmut-clip', JSON.stringify({ version: 99, kind: 'block', block: textBlock() }))
-    expect(readClip(clipboard)).toBeNull()
+  it('ignores HTML that carries no clip', () => {
+    expect(readClip('<p>Hello</p>')).toBeNull()
+    expect(readClip('<div data-kelmut-clip="bm90IGpzb24=">x</div>')).toBeNull()
   })
 })

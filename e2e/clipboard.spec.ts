@@ -68,3 +68,40 @@ test('pastes copied content into text as plain text', async ({ page }) => {
   await expect(areas(page).nth(1)).toContainText('Field report, autumn seasonRestoring the Kallio Point light')
   await expect(areas(page)).toHaveCount(2)
 })
+
+const menuItem = (page: Page, name: string) => page.getByRole('menu').getByRole('menuitem', { name })
+
+test('copies from the area menu and pastes with the keyboard', async ({ page }) => {
+  await splitSubtitle(page)
+  await areas(page).nth(1).click({ button: 'right' })
+  await menuItem(page, 'Copy').click()
+  await areas(page).nth(2).focus()
+  await page.keyboard.press('Control+v')
+  await expect(areas(page).nth(2)).toContainText('Field report, autumn season')
+})
+
+test('copies with the keyboard and pastes from the area menu', async ({ page }) => {
+  await splitSubtitle(page)
+  await areas(page).nth(1).focus()
+  await page.keyboard.press('Control+c')
+  await areas(page).nth(2).click({ button: 'right' })
+  await menuItem(page, 'Paste').click()
+  await expect(areas(page).nth(2)).toContainText('Field report, autumn season')
+})
+
+test('cuts and pastes slides from the slide menu', async ({ page }) => {
+  const second = await content(page, 1).textContent()
+  await page.getByRole('button', { name: 'Slide 2' }).click({ button: 'right' })
+  await menuItem(page, 'Cut').click()
+  await expect(thumbs(page)).toHaveCount(7)
+  await page.getByRole('button', { name: 'Slide 5' }).click({ button: 'right' })
+  await menuItem(page, 'Paste').click()
+  await expect(content(page, 5)).toHaveText(second ?? '')
+})
+
+test('an empty area offers only Paste', async ({ page }) => {
+  await splitSubtitle(page)
+  await areas(page).nth(2).click({ button: 'right' })
+  await expect(menuItem(page, 'Paste')).toBeVisible()
+  await expect(menuItem(page, 'Copy')).toHaveCount(0)
+})

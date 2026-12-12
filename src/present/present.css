@@ -9,8 +9,46 @@
 .presenter-stage {
   width: min(100vw, calc(100vh * 16 / 9));
 }
-.presenter .slot.is-held > * {
+.presenter .slot.is-held > *,
+.presenter-view .slot.is-held > * {
   visibility: hidden;
+}
+
+.presenter-view {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 3fr) minmax(240px, 2fr);
+  gap: 0 24px;
+  height: 100vh;
+  padding: 0 24px 24px;
+}
+.presenter-view-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+}
+.presenter-view-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.presenter-view-current {
+  container-type: size;
+}
+.presenter-view-slide {
+  width: min(100cqw, calc(100cqh * 16 / 9));
+}
+.presenter-view-notes {
+  overflow-y: auto;
+  font-size: 20px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.presenter-view-empty {
+  margin: 0;
+  color: var(--ui-muted);
 }
 
 /* Slide transitions. The presenter sets the theme's transition and duration on the root while one runs. */

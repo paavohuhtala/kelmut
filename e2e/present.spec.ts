@@ -7,7 +7,7 @@ const current = (page: Page) => presenter(page).locator('.slide')
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openSample(page)
-  await page.getByRole('button', { name: 'Present' }).click()
+  await page.getByRole('button', { name: 'Present', exact: true }).click()
   await expect(presenter(page)).toBeVisible()
 })
 

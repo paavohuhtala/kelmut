@@ -4,19 +4,21 @@ import type { Slide as SlideData } from '../model/types'
 import { showSharperPictures, matchedBlocks, measureMovingImages } from '../render/magicTransition'
 import { enteringWith, playEntrances, prefersReducedMotion } from '../render/motion'
 import { Slide, type Motion } from '../render/Slide'
+import { showLink, type ShowMessage } from './showLink'
 import { back, forward, presentedSlides, revealsOf, startPosition, toFirst, toLast, type Move, type Position } from './steps'
 import './present.css'
 
-type Props = { slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
+type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
 
 const noMoving: ReadonlyMap<string, string> = new Map()
 
-export function Presenter({ slides: all, startSlideId, onExit }: Props) {
+export function Presenter({ deckId, fullscreen, slides: all, startSlideId, onExit }: Props) {
   const slides = useMemo(() => presentedSlides(all), [all])
   const [at, setAt] = useState<Position>(() => startPosition(all, slides, startSlideId))
   const [lastMove, setLastMove] = useState<Move['kind'] | 'start' | 'back'>('start')
   const [moving, setMoving] = useState(noMoving)
   const root = useRef<HTMLDivElement>(null)
+  const link = useRef<ReturnType<typeof showLink>>(null)
 
   const slide = slides[Math.min(at.index, slides.length - 1)]
   const reveals = revealsOf(slide)
@@ -24,6 +26,12 @@ export function Presenter({ slides: all, startSlideId, onExit }: Props) {
   const move = (plan: (slides: SlideData[], at: Position) => Move | null) => {
     const next = plan(slides, at)
     if (!next) return
+    link.current?.send({ type: 'move', move: next })
+    play(next)
+  }
+
+  const play = (next: Move) => {
+    if (next.to.index === at.index && next.to.step === at.step) return
     const apply = () =>
       flushSync(() => {
         setAt(next.to)
@@ -67,7 +75,8 @@ export function Presenter({ slides: all, startSlideId, onExit }: Props) {
     })
   }
 
-  const exit = () => {
+  const exit = ({ tellPresenterView = true } = {}) => {
+    if (tellPresenterView) link.current?.send({ type: 'end' })
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
     onExit(slide.id)
   }
@@ -84,7 +93,7 @@ export function Presenter({ slides: all, startSlideId, onExit }: Props) {
     Backspace: () => move(back),
     Home: () => move(toFirst),
     End: () => move(toLast),
-    Escape: exit,
+    Escape: () => exit(),
   }
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
@@ -94,19 +103,30 @@ export function Presenter({ slides: all, startSlideId, onExit }: Props) {
     e.stopPropagation()
     action()
   })
+  const onShowMessage = useEffectEvent((message: ShowMessage) => {
+    if (message.type === 'move') play(message.move)
+    else if (message.type === 'where') link.current?.send({ type: 'at', at })
+    else if (message.type === 'end') exit({ tellPresenterView: false })
+  })
+  useEffect(() => {
+    const opened = showLink(deckId, (message) => onShowMessage(message))
+    link.current = opened
+    return () => opened.close()
+  }, [deckId])
+
   const onClick = useEffectEvent(() => move(forward))
   const onContextMenu = useEffectEvent((e: MouseEvent) => {
     e.preventDefault()
     move(back)
   })
   const onFullscreenChange = useEffectEvent(() => {
-    if (!document.fullscreenElement) exit()
+    if (fullscreen && !document.fullscreenElement) exit()
   })
 
   // Presenting takes over the whole screen and every key, so input is handled here rather than on focusable controls.
   useEffect(() => {
     const stage = root.current
-    stage?.requestFullscreen?.().catch(() => {})
+    if (fullscreen) stage?.requestFullscreen?.().catch(() => {})
     const handleFullscreen = () => onFullscreenChange()
     const handleClick = () => onClick()
     document.addEventListener('fullscreenchange', handleFullscreen)
@@ -119,7 +139,7 @@ export function Presenter({ slides: all, startSlideId, onExit }: Props) {
       stage?.removeEventListener('click', handleClick)
       stage?.removeEventListener('contextmenu', onContextMenu)
     }
-  }, [])
+  }, [fullscreen])
 
   // Entering a slide going forward plays its entrances, and a reveal plays the revealed element's. Going back never does.
   const playEntering = useEffectEvent(() => {

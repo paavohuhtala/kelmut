@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
-/** Reloads once every change is in IndexedDB. A read on the deck's updates store queues behind the pending writes. */
-export async function reloadWhenSaved(page: Page) {
+/** Resolves once every change is in IndexedDB. A read on the deck's updates store queues behind the pending writes. */
+export async function whenSaved(page: Page) {
   await page.evaluate(async () => {
     // The page runs this function on its own, so helpers have to live inside it.
     // oxlint-disable-next-line unicorn/consistent-function-scoping
@@ -24,5 +24,9 @@ export async function reloadWhenSaved(page: Page) {
     await new Promise((resolve) => tx.addEventListener('complete', resolve))
     db.close()
   })
+}
+
+export async function reloadWhenSaved(page: Page) {
+  await whenSaved(page)
   await page.reload()
 }

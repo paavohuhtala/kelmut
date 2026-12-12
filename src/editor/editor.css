@@ -1099,3 +1099,18 @@ div.field > .field-label {
   background: rgba(11, 99, 206, 0.12);
   color: var(--ui-accent);
 }
+
+/* Two buttons joined into one, the main action and a menu of its variants. */
+.split-button {
+  display: flex;
+  gap: 1px;
+}
+.split-button > :first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.split-button > :last-child {
+  padding: 0 6px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}

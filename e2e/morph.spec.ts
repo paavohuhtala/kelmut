@@ -53,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a crop change keeps the larger picture in front, so it never blurs', async ({ page }) => {
   await page.getByRole('button', { name: 'Slide 2' }).click()
-  await page.getByRole('button', { name: 'Present' }).click()
+  await page.getByRole('button', { name: 'Present', exact: true }).click()
   await expect(page.locator('.presenter')).toBeVisible()
   await probeTransitions(page)
   expect(await shownSnapshot(page, 'ArrowRight')).toBe('new')
@@ -69,7 +69,7 @@ test('a stored image is on the next slide, in its crop, when the move starts', a
   await page.locator('.thumb.is-current').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Duplicate slide' }).click()
   await page.getByRole('button', { name: original, exact: true }).click()
-  await page.getByRole('button', { name: 'Present' }).click()
+  await page.getByRole('button', { name: 'Present', exact: true }).click()
   await expect(page.locator('.presenter .b-image-frame img')).toHaveCount(1)
   await page.evaluate(() => {
     const start = document.startViewTransition.bind(document)
@@ -89,7 +89,7 @@ test('a stored image is on the next slide, in its crop, when the move starts', a
 
 test('the image stays cropped the moment the move ends', async ({ page }) => {
   await page.getByRole('button', { name: 'Slide 3' }).click()
-  await page.getByRole('button', { name: 'Present' }).click()
+  await page.getByRole('button', { name: 'Present', exact: true }).click()
   await expect(page.locator('.presenter .b-image-frame')).toHaveCount(1)
   await page.evaluate(() => {
     const start = document.startViewTransition.bind(document)

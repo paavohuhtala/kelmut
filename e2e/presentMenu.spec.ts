@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test'
+import { openSample } from './open'
+import { whenSaved } from './saved'
+
+const audience = (page: Page) => page.locator('.presenter .slide')
+
+async function openFromMenu(page: Page, item: string) {
+  await page.getByRole('button', { name: 'More ways to present' }).click()
+  const opening = page.waitForEvent('popup')
+  await page.getByRole('menuitem', { name: item }).click()
+  const view = await opening
+  await expect(view.getByText(/Slide \d+ of \d+/)).toBeVisible()
+  return view
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openSample(page)
+  await page.getByRole('tab', { name: 'Speaker notes' }).click()
+  await page.getByRole('textbox', { name: 'Speaker notes' }).fill('Thank the volunteers')
+  await page.getByRole('button', { name: 'Slide 1' }).click()
+  await whenSaved(page)
+})
+
+test('presents with the presenter view, and either window moves both', async ({ page }) => {
+  const view = await openFromMenu(page, 'Present with presenter view')
+  await expect(audience(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
+  await expect(view.getByText('Slide 1 of 8')).toBeVisible()
+  await expect(view.getByRole('region', { name: 'Speaker notes' })).toHaveText('Thank the volunteers')
+
+  await view.keyboard.press('ArrowRight')
+  await expect(audience(page).getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
+  await expect(view.getByText('Slide 2 of 8')).toBeVisible()
+  await expect(view.getByText('No notes for this slide')).toBeVisible()
+
+  await page.keyboard.press('ArrowLeft')
+  await expect(view.getByText('Slide 1 of 8')).toBeVisible()
+
+  // The window closes while the key press is still being reported, which ends the press with an error.
+  await Promise.all([view.waitForEvent('close'), view.keyboard.press('Escape').catch(() => {})])
+  await expect(page.locator('.presenter')).toBeHidden()
+})
+
+test('ending the presentation closes the presenter view', async ({ page }) => {
+  const view = await openFromMenu(page, 'Present with presenter view')
+  const closing = view.waitForEvent('close')
+  await page.keyboard.press('Escape')
+  await closing
+})
+
+test('opens the presenter view on its own', async ({ page }) => {
+  await page.getByRole('button', { name: 'Slide 2' }).click()
+  const view = await openFromMenu(page, 'Open presenter view')
+  await expect(page.locator('.presenter')).toBeHidden()
+  await expect(view.getByText('Slide 2 of 8')).toBeVisible()
+  await view.getByRole('button', { name: 'Next' }).click()
+  await expect(view.getByText('Slide 3 of 8')).toBeVisible()
+  const closing = view.waitForEvent('close')
+  await view.getByRole('button', { name: 'End' }).click()
+  await closing
+})
+
+test('presents without full screen', async ({ page }) => {
+  await page.getByRole('button', { name: 'More ways to present' }).click()
+  await page.getByRole('menuitem', { name: 'Present without full screen' }).click()
+  await expect(audience(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
+  await page.keyboard.press('ArrowRight')
+  await expect(audience(page).getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.presenter')).toBeHidden()
+})

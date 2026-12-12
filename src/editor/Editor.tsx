@@ -50,6 +50,7 @@ import {
   type ThemeId,
 } from '../model/types'
 import { Presenter } from '../present/Presenter'
+import { openPresenterView } from '../present/showLink'
 import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
@@ -106,7 +107,9 @@ export function EditorRoute({ entry }: { entry: DeckEntry }) {
   const [deck, store] = useDeckStore(entry.docName, blankDeck)
   useUndoKeys(store)
   useDeckEntry(entry, deck)
-  return deck && <Editor deck={deck} store={store} onHome={() => goHome(entry.id)} onExport={() => void downloadDeck(entry)} />
+  return (
+    deck && <Editor deckId={entry.id} deck={deck} store={store} onHome={() => goHome(entry.id)} onExport={() => void downloadDeck(entry)} />
+  )
 }
 
 /** Keeps the home screen's copy of the title, theme and first slide current. Opening a deck changes nothing. */
@@ -133,16 +136,16 @@ function useUndoKeys(store: DeckStore) {
   }, [store])
 }
 
-type Props = { deck: Deck; store: DeckStore; onHome: () => void; onExport: () => void }
+type Props = { deckId: string; deck: Deck; store: DeckStore; onHome: () => void; onExport: () => void }
 
-function Editor({ deck, store, onHome, onExport }: Props) {
+function Editor({ deckId, deck, store, onHome, onExport }: Props) {
   const { update } = store
   const { slides } = deck
   const [currentId, setCurrentId] = useState(slides[0].id)
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null)
   const [previewSlide, setPreviewSlide] = useState<SlideData | null>(null)
-  const [presenting, setPresenting] = useState(false)
+  const [presenting, setPresenting] = useState<{ fullscreen: boolean } | null>(null)
   const [splitting, setSplitting] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(true)
   const [panel, setPanel] = useState<PanelState>({ open: false, tab: 'shelf' })
@@ -521,7 +524,7 @@ function Editor({ deck, store, onHome, onExport }: Props) {
       {
         name: 'View',
         commands: [
-          { label: 'Present', onSelect: () => setPresenting(true) },
+          { label: 'Present', onSelect: () => setPresenting({ fullscreen: true }) },
           splitting
             ? { label: 'Stop splitting', shortcut: 'Esc', onSelect: () => setSplitting(false) }
             : { label: 'Split', shortcut: 'S', onSelect: () => setSplitting(true) },
@@ -566,7 +569,11 @@ function Editor({ deck, store, onHome, onExport }: Props) {
               }}
             />
           }
-          onPresent={() => setPresenting(true)}
+          onPresent={({ presenterView = false, fullscreen = true } = {}) => {
+            if (presenterView) openPresenterView(deckId, slide.id)
+            setPresenting({ fullscreen })
+          }}
+          onPresenterView={() => openPresenterView(deckId, slide.id)}
         />
         <Rail
           slides={slides}
@@ -677,10 +684,12 @@ function Editor({ deck, store, onHome, onExport }: Props) {
       {presenting && (
         <ThemeContext value={deck.theme}>
           <Presenter
+            deckId={deckId}
+            fullscreen={presenting.fullscreen}
             slides={slides}
             startSlideId={slide.id}
             onExit={(slideId) => {
-              setPresenting(false)
+              setPresenting(null)
               selectSlide(slideId)
             }}
           />

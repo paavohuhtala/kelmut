@@ -25,6 +25,10 @@ export type Editing = {
   drop: (slot: SlotNode) => void
   /** Swaps the area's content with the nearest area before or after it that takes it. */
   swapWithNeighbour: (slotId: string, step: 1 | -1) => void
+  /** The image area being cropped, if any. */
+  croppingSlotId: string | null
+  startCrop: (slotId: string) => void
+  endCrop: () => void
   /** Opens the area's context menu. */
   openAreaMenu: (e: MouseEvent, slot: SlotNode) => void
   /** The live text of a rich block. */

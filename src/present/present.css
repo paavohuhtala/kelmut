@@ -12,9 +12,6 @@
 .presenter .slot.is-held > * {
   visibility: hidden;
 }
-.presenter .b-image {
-  overflow: hidden;
-}
 
 /* Slide transitions. The presenter sets the theme's transition and duration on the root while one runs. */
 :root[data-transition] ::view-transition-group(*),
@@ -58,7 +55,7 @@
 /* Magic transition. The content moves, not its area, since the same text can sit at the bottom of one area and the
    top of another. Text is shrink-wrapped so its snapshot scales with the type. */
 .presenter .slot.is-morphing:not(.k-image) > :first-child,
-.presenter .slot.is-morphing.k-image img {
+.presenter .slot.is-morphing.k-image .b-image-frame {
   view-transition-name: var(--morph);
   view-transition-class: var(--morph-class);
 }
@@ -71,7 +68,7 @@
 /* Moving images are pinned to their picture by magicTransition.ts and clipped by the moving box. Letting the picture
    overflow its crop puts the whole picture in each snapshot, so the moving box is always filled. A named element is
    left out of the page snapshot, so the overflow never shows on the slides themselves. */
-.presenter .slot.is-morphing.k-image img {
+.presenter .slot.is-morphing.k-image .b-image-frame {
   overflow: visible;
 }
 ::view-transition-group(*.morph-image) {

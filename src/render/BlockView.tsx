@@ -1,4 +1,5 @@
-import type { CSSProperties, ElementType, ReactNode, Ref } from 'react'
+import { useState, type CSSProperties, type ElementType, type ReactNode, type Ref } from 'react'
+import { cropOf, withCrop, type Crop } from '../model/crop'
 import { TriangleAlert } from 'lucide-react'
 import { isRich, richKindOf, type Block, type RichBlock } from '../model/types'
 import { useAssetUrl } from '../storage/assets'
@@ -7,9 +8,10 @@ import { useEditing } from './editing'
 import { PlainField } from './PlainField'
 import { RichText } from './RichText'
 import type { RenderMode } from './Slide'
+import { ImageCropper } from './ImageCropper'
 import { useTextFit } from './useTextFit'
 
-type Props = { block: Block; mode: RenderMode; emphasis?: boolean; subheading?: boolean }
+type Props = { block: Block; mode: RenderMode; slotId: string; emphasis?: boolean; subheading?: boolean }
 
 export function BlockView(props: Props) {
   return props.mode === 'edit' ? <EditableBlock {...props} /> : <BlockContent {...props} />
@@ -19,8 +21,8 @@ const placeholders: Record<RichBlock['kind'], string> = { heading: 'Heading', te
 
 /** In edit mode, rich text binds to the block's live text and plain fields save through the editor. */
 function EditableBlock(props: Props) {
-  const { fragment, undoManager, updateBlock } = useEditing()
-  const { block } = props
+  const { fragment, undoManager, updateBlock, croppingSlotId, endCrop } = useEditing()
+  const { block, slotId } = props
   const overflowWarning = () =>
     block.kind !== 'image' && (
       <output className="fit-warning">
@@ -59,6 +61,17 @@ function EditableBlock(props: Props) {
         ) : null
       }
       overflowWarning={overflowWarning}
+      cropper={() =>
+        block.kind === 'image' && croppingSlotId === slotId ? (
+          <ImageCropper
+            block={block}
+            onCommit={(crop) => {
+              if (JSON.stringify(crop) !== JSON.stringify(cropOf(block))) updateBlock(withCrop(block, crop))
+            }}
+            onDone={endCrop}
+          />
+        ) : null
+      }
       plain={(as, value, className, placeholder, onCommit) => (
         <PlainField
           as={as}
@@ -73,6 +86,8 @@ function EditableBlock(props: Props) {
 }
 
 type Slots = {
+  /** Replaces an image with its crop editor while it is being cropped. Returns null otherwise. */
+  cropper?: () => ReactNode
   /** Shown over text that doesn't fit its area. */
   overflowWarning?: () => ReactNode
   /** Replaces static rich text with an editor. Returns null to keep the static text. */
@@ -87,7 +102,7 @@ type Slots = {
   ) => ReactNode
 }
 
-function BlockContent({ block, emphasis, subheading, rich, plain, overflowWarning }: Props & Slots) {
+function BlockContent({ block, emphasis, subheading, rich, plain, overflowWarning, cropper }: Props & Slots) {
   const { ref, overflow, fit } = useTextFit(
     block.kind === 'image' ? null : block.kind === 'code' ? block.code : block.content,
     block.kind !== 'image' && !!block.shrinkToFit,
@@ -154,11 +169,7 @@ function BlockContent({ block, emphasis, subheading, rich, plain, overflowWarnin
     case 'image':
       return (
         <figure className="b-image">
-          <AssetImage
-            src={block.src}
-            alt={block.alt}
-            style={{ objectFit: block.fit ?? 'cover', objectPosition: block.anchor ?? 'center center' }}
-          />
+          <div className="b-image-frame">{cropper?.() ?? <CroppedImage src={block.src} alt={block.alt} crop={cropOf(block)} />}</div>
           {block.caption !== undefined &&
             plainText('figcaption', block.caption, undefined, 'Caption', (caption) => ({ ...block, caption }))}
         </figure>
@@ -166,9 +177,29 @@ function BlockContent({ block, emphasis, subheading, rich, plain, overflowWarnin
   }
 }
 
-function AssetImage({ src, alt, style }: { src: string; alt: string; style: CSSProperties }) {
+/** An image in its crop. Its proportions come from the picture itself, so they are known once it loads. */
+export function CroppedImage({ src, alt, crop, ref }: { src: string; alt: string; crop: Crop; ref?: Ref<HTMLImageElement> }) {
   const url = useAssetUrl(src)
-  return url ? <img src={url} alt={alt} style={style} draggable={false} /> : <div className="image-loading" />
+  const [ratio, setRatio] = useState<number>()
+  const measure = (img: HTMLImageElement) => {
+    if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight)
+  }
+  if (!url) return <div className="image-loading" />
+  const style = { '--x': crop.x, '--y': crop.y, '--zoom': crop.zoom, ...(ratio && { '--ratio': ratio }) } as CSSProperties
+  return (
+    <img
+      ref={(img) => {
+        if (img?.complete) measure(img)
+        if (typeof ref === 'function') ref(img)
+        else if (ref) ref.current = img
+      }}
+      src={url}
+      alt={alt}
+      style={style}
+      draggable={false}
+      onLoad={(e) => measure(e.currentTarget)}
+    />
+  )
 }
 
 /** The element measured against its area. It carries the fit step for the theme's type scale. */

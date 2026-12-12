@@ -25,28 +25,19 @@ export function matchedBlocks(from: Slide, to: Slide) {
 }
 
 type Rect = { x: number; y: number; w: number; h: number }
-/** Where an image element sits, and where its whole picture would sit once fit and position are applied. */
+/** Where an image's crop frame sits, and where its whole picture sits. */
 type Placement = { box: Rect; picture: Rect }
 
-const offset = (value: string, free: number) => (value.endsWith('%') ? (parseFloat(value) / 100) * free : parseFloat(value) || 0)
-
-function placementOf(img: HTMLImageElement): Placement {
-  const r = img.getBoundingClientRect()
-  const box = { x: r.left, y: r.top, w: r.width, h: r.height }
-  const style = getComputedStyle(img)
-  const naturalW = img.naturalWidth || box.w
-  const naturalH = img.naturalHeight || box.h
-  const scale = (style.objectFit === 'contain' ? Math.min : Math.max)(box.w / naturalW, box.h / naturalH)
-  const w = naturalW * scale
-  const h = naturalH * scale
-  const [px = '50%', py = '50%'] = style.objectPosition.split(' ')
-  return { box, picture: { x: box.x + offset(px, box.w - w), y: box.y + offset(py, box.h - h), w, h } }
+const rectOf = (element: Element): Rect => {
+  const r = element.getBoundingClientRect()
+  return { x: r.left, y: r.top, w: r.width, h: r.height }
 }
 
 export function measureMovingImages(root: HTMLElement) {
   const placements = new Map<string, Placement>()
-  for (const img of root.querySelectorAll<HTMLImageElement>('.is-morphing.k-image img')) {
-    placements.set(getComputedStyle(img).viewTransitionName, placementOf(img))
+  for (const frame of root.querySelectorAll<HTMLElement>('.is-morphing.k-image .b-image-frame')) {
+    const img = frame.querySelector('img')
+    if (img) placements.set(getComputedStyle(frame).viewTransitionName, { box: rectOf(frame), picture: rectOf(img) })
   }
   return placements
 }

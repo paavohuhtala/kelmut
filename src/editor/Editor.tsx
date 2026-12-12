@@ -154,6 +154,7 @@ function Editor({ deck, store, onHome, onExport }: Props) {
   const [shelfSelection, setShelfSelection] = useState<string[]>([])
   // Shelf content waiting for an area to be clicked.
   const [placingId, setPlacingId] = useState<string | null>(null)
+  const [croppingSlotId, setCroppingSlotId] = useState<string | null>(null)
   const placing = deck.shelf.find((item) => item.block.id === placingId) ?? null
 
   // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
@@ -244,10 +245,17 @@ function Editor({ deck, store, onHome, onExport }: Props) {
       },
       swapWithNeighbour: (slotId, step) => swapToNeighbour(update, slide.id, slide.root, slotId, step, setSelectedSlotId),
       openAreaMenu: (e, slot) => setMenu({ ...menuPoint(e), kind: 'area', slotId: slot.id }),
+      // Cropping ends with the selection, so it never carries over to another area or slide.
+      croppingSlotId: croppingSlotId === selectedSlotId ? croppingSlotId : null,
+      startCrop: (slotId) => {
+        setSelectedSlotId(slotId)
+        setCroppingSlotId(slotId)
+      },
+      endCrop: () => setCroppingSlotId(null),
       fragment: store.fragment,
       undoManager: store.undoManager,
     }),
-    [drag, placing, selectedSlotId, slide.id, slide.root, store, update],
+    [croppingSlotId, drag, placing, selectedSlotId, slide.id, slide.root, store, update],
   )
 
   const selectSlide = (slideId: string) => {
@@ -660,6 +668,7 @@ function Editor({ deck, store, onHome, onExport }: Props) {
               selectedSlotId && update((d) => editLayout(d, slide.id, (root) => setEdge(root, selectedSlotId, bleed ? 'bleed' : 'inset')))
             }
             onAlign={(align) => selectedSlotId && update((d) => editLayout(d, slide.id, (root) => setAlign(root, selectedSlotId, align)))}
+            onCrop={() => selectedSlotId && setCroppingSlotId(selectedSlotId)}
           />
         )}
       </div>

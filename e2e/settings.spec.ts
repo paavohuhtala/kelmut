@@ -26,17 +26,6 @@ test('follows the selection and sets alignment', async ({ page }) => {
   await expect(areas(page).nth(1)).toHaveClass(/a-center/)
 })
 
-test('sets image fit and position', async ({ page }) => {
-  await page.getByRole('button', { name: 'Slide 2' }).click()
-  await areas(page).nth(2).click()
-  await expect(settings(page).getByRole('heading', { name: 'Image' })).toBeVisible()
-  await settings(page).getByRole('radio', { name: 'Fit' }).check()
-  await settings(page).getByRole('radio', { name: 'Top left' }).check()
-  const image = areas(page).nth(2).locator('img')
-  await expect(image).toHaveCSS('object-fit', 'contain')
-  await expect(image).toHaveCSS('object-position', '0% 0%')
-})
-
 test('keeps alt text typed before selecting another area', async ({ page }) => {
   await page.getByRole('button', { name: 'Slide 2' }).click()
   await areas(page).nth(2).click()

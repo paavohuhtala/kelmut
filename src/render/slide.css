@@ -185,14 +185,30 @@ h2.b-heading {
   min-height: 0;
   gap: 0.8cqw;
 }
-.b-image img {
+/* The frame is the area the image is cropped to. The sums match imageWidth and placement in crop.ts. */
+.b-image-frame {
+  position: relative;
   flex: 1;
   min-height: 0;
-  width: 100%;
-  object-fit: cover;
-  display: block;
+  overflow: hidden;
+  container-type: size;
   border-radius: var(--image-radius);
+}
+.b-image-frame img {
+  --cover: max(100cqw, 100cqh * var(--ratio));
+  --contain: min(100cqw, 100cqh * var(--ratio));
+  --w: calc(var(--contain) + (var(--cover) - var(--contain)) * min(var(--zoom), 1) + var(--cover) * (max(var(--zoom), 1) - 1));
+  position: absolute;
+  left: calc((100cqw - var(--w)) * var(--x));
+  top: calc((100cqh - var(--w) / var(--ratio)) * var(--y));
+  display: block;
+  width: var(--w);
+  max-width: none;
+  height: calc(var(--w) / var(--ratio));
   filter: var(--image-filter);
+}
+.b-image-frame img:not([style*='--ratio']) {
+  visibility: hidden;
 }
 .b-image figcaption {
   font-size: var(--f-small);
@@ -239,9 +255,9 @@ h2.b-heading {
 }
 
 .b-image .image-loading {
-  flex: 1;
+  position: absolute;
+  inset: 0;
   background: var(--code-bg);
-  border-radius: var(--image-radius);
 }
 
 /* Off-screen thumbnails skip layout and paint, and a change inside one never lays out the others. */

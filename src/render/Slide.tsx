@@ -108,7 +108,7 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
     .join(' ')
   const style = moving && block ? ({ '--morph': moving, '--morph-class': movingClass(block.kind) } as CSSProperties) : undefined
   const content = block ? (
-    <BlockView block={block} mode={mode} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />
+    <BlockView block={block} mode={mode} slotId={slot.id} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />
   ) : mode === 'preview' ? (
     <Silhouette slot={slot} />
   ) : null
@@ -138,7 +138,10 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
     placing,
     openAreaMenu,
     swapWithNeighbour,
+    croppingSlotId,
+    startCrop,
   } = useEditing()
+  const cropping = croppingSlotId === slot.id
   const placeTarget = placing && canDrop(slot)
   const [over, setOver] = useState(false)
   const { block } = slot
@@ -149,6 +152,7 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
     slot.id === draggingSlotId && 'is-drag-source',
     over && 'is-drop-target',
     placeTarget && 'is-place-target',
+    cropping && 'is-cropping',
   ]
   return (
     <div
@@ -168,6 +172,7 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       onFocus={(e) => {
         if (e.target === e.currentTarget) selectSlot(slot.id)
       }}
+      onDoubleClick={() => block?.kind === 'image' && startCrop(slot.id)}
       onContextMenu={(e) => {
         e.preventDefault()
         e.stopPropagation()
@@ -202,6 +207,9 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
         } else if (e.key === 'Enter' && e.target === area && placeTarget) {
           e.preventDefault()
           drop(slot)
+        } else if (e.key === 'Enter' && e.target === area && block?.kind === 'image') {
+          e.preventDefault()
+          startCrop(slot.id)
         } else if (e.key === 'Enter' && e.target === area) {
           const inner = area.querySelector<HTMLElement>('[contenteditable="true"], [contenteditable="plaintext-only"], button')
           if (!inner) return
@@ -211,7 +219,7 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       }}
     >
       {content ?? <AddContent slot={slot} />}
-      {block && (
+      {block && !cropping && (
         <span
           className="drag-handle"
           draggable

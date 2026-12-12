@@ -1,15 +1,7 @@
+import { cropOf } from '../model/crop'
 import { useId, type ReactNode } from 'react'
-import {
-  blockKindLabel,
-  canBleed,
-  type Align,
-  type Anchor,
-  type Block,
-  type ImageFit,
-  type Slide,
-  type SlideVariant,
-  type SlotNode,
-} from '../model/types'
+import { blockKindLabel, canBleed, type Align, type Block, type Slide, type SlideVariant, type SlotNode } from '../model/types'
+import { CropPreview } from './CropPreview'
 import { DraftTextarea } from './DraftTextarea'
 
 type Props = {
@@ -19,14 +11,15 @@ type Props = {
   onBlock: (block: Block) => void
   onEdge: (bleed: boolean) => void
   onAlign: (align: Align) => void
+  onCrop: () => void
 }
 
 /** Settings for the selected area, or for the slide when nothing is selected. */
-export function SettingsPanel({ slide, slot, onSlide, onBlock, onEdge, onAlign }: Props) {
+export function SettingsPanel({ slide, slot, onSlide, onBlock, onEdge, onAlign, onCrop }: Props) {
   return (
     <aside className="settings" aria-label="Settings">
       {slot ? (
-        <AreaSettings slot={slot} onBlock={onBlock} onEdge={onEdge} onAlign={onAlign} />
+        <AreaSettings slot={slot} onBlock={onBlock} onEdge={onEdge} onAlign={onAlign} onCrop={onCrop} />
       ) : (
         <SlideSettings slide={slide} onSlide={onSlide} />
       )}
@@ -51,7 +44,7 @@ function SlideSettings({ slide, onSlide }: Pick<Props, 'slide' | 'onSlide'>) {
   )
 }
 
-function AreaSettings({ slot, onBlock, onEdge, onAlign }: Omit<Props, 'slide' | 'onSlide'> & { slot: SlotNode }) {
+function AreaSettings({ slot, onBlock, onEdge, onAlign, onCrop }: Omit<Props, 'slide' | 'onSlide'> & { slot: SlotNode }) {
   const { block } = slot
   const edge = canBleed(block) && <Check label="Extend to edges" checked={slot.edge === 'bleed'} onChange={onEdge} />
   if (!block) return <Section title="Empty area">{edge}</Section>
@@ -61,16 +54,7 @@ function AreaSettings({ slot, onBlock, onEdge, onAlign }: Omit<Props, 'slide' | 
   if (block.kind === 'image')
     return (
       <Section title="Image">
-        <Choice<ImageFit>
-          label="Size"
-          value={block.fit ?? 'cover'}
-          options={[
-            ['cover', 'Fill'],
-            ['contain', 'Fit'],
-          ]}
-          onChange={(fit) => onBlock({ ...block, fit })}
-        />
-        <AnchorGrid value={block.anchor ?? 'center center'} onChange={(anchor) => onBlock({ ...block, anchor })} />
+        <CropPreview slotId={slot.id} src={block.src} alt={block.alt} crop={cropOf(block)} onOpen={onCrop} />
         {edge}
         <Check
           label="Caption"
@@ -136,46 +120,6 @@ function Choice<T extends string>({ label, value, options, onChange }: ChoicePro
             {text}
           </label>
         ))}
-      </div>
-    </fieldset>
-  )
-}
-
-const rows = ['top', 'center', 'bottom'] as const
-const columns = ['left', 'center', 'right'] as const
-const words: Record<string, string> = { top: 'Top', bottom: 'Bottom', left: 'left', right: 'right', center: '' }
-const anchorName = (row: string, column: string) =>
-  row === 'center' && column === 'center'
-    ? 'Centre'
-    : row === 'center'
-      ? column === 'left'
-        ? 'Left'
-        : 'Right'
-      : `${words[row]} ${words[column]}`.trim()
-
-function AnchorGrid({ value, onChange }: { value: Anchor; onChange: (anchor: Anchor) => void }) {
-  const name = useId()
-  return (
-    <fieldset className="field">
-      <legend className="field-label">Position</legend>
-      <div className="anchor-grid">
-        {rows.flatMap((row) =>
-          columns.map((column) => {
-            const anchor: Anchor = `${row} ${column}`
-            const label = anchorName(row, column)
-            return (
-              <input
-                key={anchor}
-                type="radio"
-                name={name}
-                aria-label={label}
-                title={label}
-                checked={value === anchor}
-                onChange={() => onChange(anchor)}
-              />
-            )
-          }),
-        )}
       </div>
     </fieldset>
   )

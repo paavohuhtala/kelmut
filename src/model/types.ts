@@ -1,10 +1,10 @@
 import { plainText, type RichDoc } from '../text/richDoc'
+import type { Crop } from './crop'
 
 export type BlockKind = 'heading' | 'text' | 'image' | 'quote' | 'code'
 
-/** Fill crops the image to cover its area. Fit shows all of it. */
+/** Older decks stored Fill or Fit and a position. `crop` replaces both, and `cropOf` reads them. */
 export type ImageFit = 'cover' | 'contain'
-/** Which part of the image stays in view when it's cropped, or where it sits when it's fitted. A CSS object-position. */
 export type Anchor = `${'top' | 'center' | 'bottom'} ${'left' | 'center' | 'right'}`
 
 /** `reveal` holds the block back in a presentation until the next click. */
@@ -19,7 +19,7 @@ export type Block = BlockBase &
   (
     | ({ kind: 'heading'; content: RichDoc } & TextSizing)
     | ({ kind: 'text'; content: RichDoc } & TextSizing)
-    | { kind: 'image'; src: string; alt: string; caption?: string; fit?: ImageFit; anchor?: Anchor }
+    | { kind: 'image'; src: string; alt: string; caption?: string; crop?: Crop; fit?: ImageFit; anchor?: Anchor }
     | ({ kind: 'quote'; content: RichDoc; attribution: string } & TextSizing)
     | ({ kind: 'code'; code: string } & TextSizing)
   )

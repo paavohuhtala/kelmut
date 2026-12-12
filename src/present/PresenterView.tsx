@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, LayoutGrid, Pause, Play, RotateCcw } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { blankDeck, setTargetMinutes } from '../model/ops'
 import type { Deck } from '../model/types'
 import { kindIcon } from '../render/AddContent'
@@ -11,11 +11,13 @@ import { showLink, type ShowMessage } from './showLink'
 import {
   back,
   forward,
-  presentedSlides,
+  jumpTo,
   revealsOf,
+  shownLeft,
   startPosition,
   toFirst,
   toLast,
+  typeSlideNumber,
   upNext,
   type Move,
   type Position,
@@ -59,8 +61,10 @@ type Props = { deckId: string; deck: Deck; startSlideId: string; onTarget: (minu
 function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
   const [timer, setTimer] = useState<Timer>(stoppedTimer)
   const now = useNow()
-  const slides = useMemo(() => presentedSlides(deck.slides), [deck.slides])
-  const [at, setAt] = useState<Position>(() => startPosition(deck.slides, slides, startSlideId))
+  const { slides } = deck
+  const [at, setAt] = useState<Position>(() => startPosition(slides, startSlideId))
+  const [choosing, setChoosing] = useState(false)
+  const [typed, setTyped] = useState('')
   const link = useRef<ReturnType<typeof showLink>>(null)
   const index = Math.min(at.index, slides.length - 1)
   const slide = slides[index]
@@ -89,9 +93,17 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
     End: () => move(toLast),
     Escape: end,
   }
+  const jump = (slideNumber: number) => move((s, from) => jumpTo(s, from, slideNumber - 1))
+
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    const action = keys[e.key]
-    if (!action || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return
+    if (choosing || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return
+    const number = typeSlideNumber(typed, e.key)
+    if (number.typed !== typed) {
+      link.current?.send({ type: 'typed', typed: number.typed })
+      setTyped(number.typed)
+    }
+    const action = number.handled ? () => number.number && jump(number.number) : keys[e.key]
+    if (!action) return
     e.preventDefault()
     action()
   })
@@ -101,6 +113,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
       setTimer((t) => startOnMove(t, Date.now()))
     } else if (message.type === 'at') setAt(message.at)
     else if (message.type === 'end') window.close()
+    else if (message.type === 'typed') setTyped(message.typed)
   })
 
   useEffect(() => {
@@ -126,6 +139,10 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
     <div className="presenter-view">
       <header className="presenter-view-bar">
         <div className="presenter-view-steps">
+          <button type="button" className="toolbar-button" aria-haspopup="dialog" onClick={() => setChoosing(true)}>
+            <LayoutGrid size={16} strokeWidth={1.75} aria-hidden />
+            Slides
+          </button>
           <button type="button" className="icon-button" aria-label="Previous" title="Previous" onClick={() => move(back)}>
             <ChevronLeft size={18} strokeWidth={1.75} aria-hidden />
           </button>
@@ -180,7 +197,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
             </button>
           </span>
           <TargetTime minutes={deck.targetMinutes} elapsedMs={elapsed(timer, now)} onChange={onTarget} />
-          <span>{slidesLeft(slides.length - 1 - index)}</span>
+          <span>{slidesLeft(shownLeft(slides, index))}</span>
         </div>
       </div>
       <div className="presenter-view-side">
@@ -188,11 +205,49 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
           {slide.notes?.trim() ? slide.notes : <p className="presenter-view-empty">No notes for this slide</p>}
         </section>
         <section className="presenter-view-next" aria-labelledby="presenter-view-next">
-          <h2 id="presenter-view-next">Next</h2>
-          <NextUp next={upNext(slides, { index, step: at.step })} />
+          {typed ? (
+            <GoTo slides={slides} slideNumber={Number(typed)} />
+          ) : (
+            <>
+              <h2 id="presenter-view-next">Next</h2>
+              <NextUp next={upNext(slides, { index, step: at.step })} />
+            </>
+          )}
         </section>
       </div>
+      {choosing && (
+        <SlideGrid
+          slides={slides}
+          current={index}
+          onPick={(i) => {
+            setChoosing(false)
+            jump(i + 1)
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </div>
+  )
+}
+
+/** Where Enter goes with a slide number typed. */
+function GoTo({ slides, slideNumber }: { slides: Deck['slides']; slideNumber: number }) {
+  const slide = slides[slideNumber - 1]
+  if (!slide)
+    return (
+      <h2 id="presenter-view-next" className="is-warning">
+        No slide {slideNumber}
+      </h2>
+    )
+  return (
+    <>
+      <h2 id="presenter-view-next" className="is-accent">
+        Go to slide {slideNumber}
+      </h2>
+      <div className="presenter-view-next-slide">
+        <Slide slide={slide} mode="thumbnail" />
+      </div>
+    </>
   )
 }
 
@@ -263,5 +318,44 @@ function TargetTime({ minutes, elapsedMs, onChange }: TargetProps) {
     <button type="button" className={`presenter-view-left${over ? ' is-over' : ''}`} title="Target time" onClick={() => setEditing(true)}>
       {minutes === undefined ? 'Set target' : timeLeft(minutes, elapsedMs)}
     </button>
+  )
+}
+
+type GridProps = { slides: Deck['slides']; current: number; onPick: (index: number) => void; onClose: () => void }
+
+/** Every slide, hidden ones faded, to jump to. Escape or a click outside the slides closes it. */
+function SlideGrid({ slides, current, onPick, onClose }: GridProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    element?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus()
+  }, [])
+  return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- Escape closes the dialog natively
+    <dialog
+      ref={dialog}
+      className="presenter-view-grid"
+      aria-label="Slides"
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <ol>
+        {slides.map((slide, i) => (
+          <li key={slide.id}>
+            <button
+              type="button"
+              aria-label={`Slide ${i + 1}${slide.hidden ? ', hidden' : ''}`}
+              aria-current={i === current}
+              className={slide.hidden ? 'is-hidden' : undefined}
+              onClick={() => onPick(i)}
+            >
+              <span className="presenter-view-grid-number">{i + 1}</span>
+              <Slide slide={slide} mode="thumbnail" />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </dialog>
   )
 }

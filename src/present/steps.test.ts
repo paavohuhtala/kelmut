@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { codeBlock, headingBlock, imageBlock, textBlock } from '../model/blocks'
 import { slideFromLayout } from '../model/ops'
 import type { Slide } from '../model/types'
-import { back, forward, presentedSlides, revealLabel, startPosition, toFirst, toLast, upNext } from './steps'
+import { back, forward, jumpTo, revealLabel, shownLeft, startPosition, toFirst, toLast, typeSlideNumber, upNext } from './steps'
 
 const plain = () => slideFromLayout('title', [headingBlock('Plain')])
 const withReveals = () =>
@@ -37,16 +37,55 @@ describe('moving through a presentation', () => {
 })
 
 describe('hidden slides', () => {
-  const [a, b, c]: Slide[] = [plain(), { ...plain(), hidden: true }, plain()]
-  const shown = presentedSlides([a, b, c])
+  const [a, b, c]: Slide[] = [plain(), { ...plain(), hidden: true }, withReveals()]
+  const slides = [a, b, c]
 
-  it('are left out', () => {
-    expect(shown).toEqual([a, c])
+  it('are skipped moving forward and back', () => {
+    expect(forward(slides, { index: 0, step: 0 })?.to).toEqual({ index: 2, step: 0 })
+    expect(back(slides, { index: 2, step: 0 })?.to).toEqual({ index: 0, step: 0 })
   })
 
   it('start the presentation at the next shown slide', () => {
-    expect(startPosition([a, b, c], shown, b.id)).toEqual({ index: 1, step: 0 })
-    expect(startPosition([a, b, c], shown, a.id)).toEqual({ index: 0, step: 0 })
+    expect(startPosition(slides, b.id)).toEqual({ index: 2, step: 0 })
+    expect(startPosition(slides, a.id)).toEqual({ index: 0, step: 0 })
+  })
+
+  it('can be jumped to, and moving on from one continues with the shown slides', () => {
+    expect(jumpTo(slides, { index: 0, step: 0 }, 1)).toEqual({ to: { index: 1, step: 0 }, kind: 'slide', direction: 'forward' })
+    expect(forward(slides, { index: 1, step: 0 })?.to).toEqual({ index: 2, step: 0 })
+  })
+
+  it('are not counted as slides left', () => {
+    expect(shownLeft(slides, 0)).toBe(1)
+  })
+})
+
+describe('jumping', () => {
+  const slides = [plain(), withReveals(), plain()]
+
+  it('lands on a slide with nothing revealed, in the direction of the slide', () => {
+    expect(jumpTo(slides, { index: 2, step: 0 }, 1)).toEqual({ to: { index: 1, step: 0 }, kind: 'slide', direction: 'back' })
+    expect(jumpTo(slides, { index: 1, step: 2 }, 1)?.to).toEqual({ index: 1, step: 0 })
+  })
+
+  it('goes nowhere when already there or past the end', () => {
+    expect(jumpTo(slides, { index: 1, step: 0 }, 1)).toBeNull()
+    expect(jumpTo(slides, { index: 1, step: 0 }, 3)).toBeNull()
+  })
+
+  it('reads a typed slide number on Enter', () => {
+    const one = typeSlideNumber('', '1')
+    const twelve = typeSlideNumber(one.typed, '2')
+    expect(typeSlideNumber(twelve.typed, 'Enter')).toEqual({ typed: '', handled: true, number: 12 })
+    expect(typeSlideNumber('', 'Enter').handled).toBe(false)
+    expect(typeSlideNumber('3', 'ArrowRight')).toEqual({ typed: '', handled: false })
+  })
+
+  it('takes off digits and drops the number without its usual action', () => {
+    expect(typeSlideNumber('12', 'Backspace')).toEqual({ typed: '1', handled: true })
+    expect(typeSlideNumber('12', 'Escape')).toEqual({ typed: '', handled: true })
+    expect(typeSlideNumber('', 'Escape').handled).toBe(false)
+    expect(typeSlideNumber('', 'Backspace').handled).toBe(false)
   })
 })
 

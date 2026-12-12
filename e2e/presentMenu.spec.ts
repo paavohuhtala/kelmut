@@ -113,3 +113,53 @@ test('times the presentation against a target', async ({ page }) => {
   await expect(times).toContainText('00:02')
   await expect(times).toContainText('19:58 left')
 })
+
+test('jumps to any slide from the slide list, hidden ones included', async ({ page }) => {
+  await page.getByRole('button', { name: 'Slide 2' }).click()
+  await page.getByRole('checkbox', { name: 'Hide slide' }).check()
+  await page.getByRole('button', { name: 'Slide 1' }).click()
+  await whenSaved(page)
+  const view = await openFromMenu(page, 'Present with presenter view')
+
+  await view.keyboard.press('ArrowRight')
+  await expect(view.getByText('Slide 3 of 8')).toBeVisible()
+
+  await view.getByRole('button', { name: 'Slides' }).click()
+  const grid = view.getByRole('dialog', { name: 'Slides' })
+  await view.keyboard.press('Escape')
+  await expect(grid).toBeHidden()
+  await expect(page.locator('.presenter')).toBeVisible()
+
+  await view.getByRole('button', { name: 'Slides' }).click()
+  await grid.getByRole('button', { name: 'Slide 2, hidden' }).click()
+  await expect(grid).toBeHidden()
+  await expect(view.getByText('Slide 2 of 8')).toBeVisible()
+  await expect(audience(page).getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
+
+  await view.keyboard.press('ArrowRight')
+  await expect(view.getByText('Slide 3 of 8')).toBeVisible()
+})
+
+test('jumps to a typed slide number in either window', async ({ page }) => {
+  const view = await openFromMenu(page, 'Present with presenter view')
+  const panel = view.locator('.presenter-view-next')
+  await view.keyboard.type('12')
+  await expect(panel.locator('#presenter-view-next')).toHaveText('No slide 12')
+  await view.keyboard.press('Backspace')
+  await expect(panel.locator('#presenter-view-next')).toHaveText('Go to slide 1')
+  await view.keyboard.press('Escape')
+  await expect(panel.locator('#presenter-view-next')).toHaveText('Next')
+  await expect(page.locator('.presenter')).toBeVisible()
+
+  await page.keyboard.type('3')
+  await expect(panel.locator('#presenter-view-next')).toHaveText('Go to slide 3')
+  await page.keyboard.press('Backspace')
+  await expect(panel.locator('#presenter-view-next')).toHaveText('Next')
+
+  await view.keyboard.type('2')
+  await view.keyboard.press('Enter')
+  await expect(audience(page).getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
+  await page.keyboard.type('1')
+  await page.keyboard.press('Enter')
+  await expect(view.getByText('Slide 1 of 8')).toBeVisible()
+})

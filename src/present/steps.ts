@@ -13,36 +13,47 @@ export type Move = { to: Position; kind: 'reveal' | 'hide' | 'slide'; direction:
 
 export const revealsOf = (slide: Slide) => slotsInOrder(slide.root).filter((s) => s.block?.reveal)
 
-export const presentedSlides = (slides: Slide[]) => slides.filter((s) => !s.hidden)
+/** The next shown slide after `index`, or -1. Hidden slides are only reached by jumping to them. */
+const shownAfter = (slides: Slide[], index: number) => slides.findIndex((s, i) => i > index && !s.hidden)
+const shownBefore = (slides: Slide[], index: number) => slides.findLastIndex((s, i) => i < index && !s.hidden)
 
 /** Starts on the given slide, or the next one shown when it is hidden. */
-export function startPosition(all: Slide[], shown: Slide[], slideId: string): Position {
-  const from = all.findIndex((s) => s.id === slideId)
-  const index = shown.findIndex((s) => all.indexOf(s) >= from)
-  return { index: Math.max(0, index), step: 0 }
+export function startPosition(slides: Slide[], slideId: string): Position {
+  const from = slides.findIndex((s) => s.id === slideId)
+  const index = from >= 0 && !slides[from].hidden ? from : shownAfter(slides, from)
+  return { index: index >= 0 ? index : Math.max(0, shownAfter(slides, -1)), step: 0 }
 }
 
 export function forward(slides: Slide[], at: Position): Move | null {
   if (at.step < revealsOf(slides[at.index]).length) return { to: { ...at, step: at.step + 1 }, kind: 'reveal', direction: 'forward' }
-  if (at.index + 1 >= slides.length) return null
-  return { to: { index: at.index + 1, step: 0 }, kind: 'slide', direction: 'forward' }
+  const index = shownAfter(slides, at.index)
+  return index < 0 ? null : { to: { index, step: 0 }, kind: 'slide', direction: 'forward' }
 }
 
 /** Going back to a slide shows it as it was left, with everything revealed. */
 export function back(slides: Slide[], at: Position): Move | null {
   if (at.step > 0) return { to: { ...at, step: at.step - 1 }, kind: 'hide', direction: 'back' }
-  if (at.index === 0) return null
-  return { to: { index: at.index - 1, step: revealsOf(slides[at.index - 1]).length }, kind: 'slide', direction: 'back' }
+  const index = shownBefore(slides, at.index)
+  return index < 0 ? null : { to: { index, step: revealsOf(slides[index]).length }, kind: 'slide', direction: 'back' }
 }
 
-export const toFirst = (_slides: Slide[], at: Position): Move | null =>
-  at.index === 0 && at.step === 0 ? null : { to: { index: 0, step: 0 }, kind: 'slide', direction: 'back' }
+/** Jumps land on a slide with nothing revealed yet, hidden slides included. */
+export function jumpTo(slides: Slide[], at: Position, index: number): Move | null {
+  if (!slides[index] || (index === at.index && at.step === 0)) return null
+  return { to: { index, step: 0 }, kind: 'slide', direction: index < at.index ? 'back' : 'forward' }
+}
+
+export const toFirst = (slides: Slide[], at: Position): Move | null => jumpTo(slides, at, shownAfter(slides, -1))
 
 export function toLast(slides: Slide[], at: Position): Move | null {
-  const index = slides.length - 1
+  const index = shownBefore(slides, slides.length)
+  if (index < 0) return null
   const step = revealsOf(slides[index]).length
   return at.index === index && at.step === step ? null : { to: { index, step }, kind: 'slide', direction: 'back' }
 }
+
+/** Shown slides after the current one. */
+export const shownLeft = (slides: Slide[], index: number) => slides.filter((s, i) => i > index && !s.hidden).length
 
 /** What the next press does, for the presenter. `left` counts the reveals before the next slide, this one included. */
 export type UpNext = { kind: 'reveal'; block: BlockKind; label: string; left: number } | { kind: 'slide'; slide: Slide } | { kind: 'end' }
@@ -51,7 +62,7 @@ export function upNext(slides: Slide[], at: Position): UpNext {
   const reveals = revealsOf(slides[at.index])
   const block = reveals[at.step]?.block
   if (block) return { kind: 'reveal', block: block.kind, label: revealLabel(block), left: reveals.length - at.step }
-  const next = slides[at.index + 1]
+  const next = slides[shownAfter(slides, at.index)]
   return next ? { kind: 'slide', slide: next } : { kind: 'end' }
 }
 
@@ -65,4 +76,18 @@ const firstLine = (text: string) =>
 export function revealLabel(block: Block): string {
   const text = isRich(block) ? plainText(block.content) : block.kind === 'code' ? block.code : block.alt
   return firstLine(text) || blockKindLabel[block.kind]
+}
+
+/**
+ * Typing a slide number and pressing Enter jumps to it. While a number is typed, Backspace takes off a digit and Escape
+ * drops it, rather than going back or ending the presentation. Any other key drops it and does its usual action.
+ * `handled` says the key went to the number.
+ */
+export function typeSlideNumber(typed: string, key: string): { typed: string; handled: boolean; number?: number } {
+  if (/^\d$/.test(key)) return { typed: typed + key, handled: true }
+  if (!typed) return { typed, handled: false }
+  if (key === 'Enter') return { typed: '', handled: true, number: Number(typed) }
+  if (key === 'Backspace') return { typed: typed.slice(0, -1), handled: true }
+  if (key === 'Escape') return { typed: '', handled: true }
+  return { typed: '', handled: false }
 }

@@ -1,20 +1,20 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import type { Slide as SlideData } from '../model/types'
 import { showSharperPictures, matchedBlocks, measureMovingImages } from '../render/magicTransition'
 import { enteringWith, playEntrances, prefersReducedMotion } from '../render/motion'
 import { Slide, type Motion } from '../render/Slide'
 import { showLink, type ShowMessage } from './showLink'
-import { back, forward, presentedSlides, revealsOf, startPosition, toFirst, toLast, type Move, type Position } from './steps'
+import { back, forward, jumpTo, revealsOf, startPosition, toFirst, toLast, typeSlideNumber, type Move, type Position } from './steps'
 import './present.css'
 
 type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
 
 const noMoving: ReadonlyMap<string, string> = new Map()
 
-export function Presenter({ deckId, fullscreen, slides: all, startSlideId, onExit }: Props) {
-  const slides = useMemo(() => presentedSlides(all), [all])
-  const [at, setAt] = useState<Position>(() => startPosition(all, slides, startSlideId))
+export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: Props) {
+  const [at, setAt] = useState<Position>(() => startPosition(slides, startSlideId))
+  const typed = useRef('')
   const [lastMove, setLastMove] = useState<Move['kind'] | 'start' | 'back'>('start')
   const [moving, setMoving] = useState(noMoving)
   const root = useRef<HTMLDivElement>(null)
@@ -75,6 +75,8 @@ export function Presenter({ deckId, fullscreen, slides: all, startSlideId, onExi
     })
   }
 
+  const jump = (slideNumber: number) => move((s, from) => jumpTo(s, from, slideNumber - 1))
+
   const exit = ({ tellPresenterView = true } = {}) => {
     if (tellPresenterView) link.current?.send({ type: 'end' })
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
@@ -97,7 +99,10 @@ export function Presenter({ deckId, fullscreen, slides: all, startSlideId, onExi
   }
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    const action = keys[e.key]
+    const number = typeSlideNumber(typed.current, e.key)
+    if (number.typed !== typed.current) link.current?.send({ type: 'typed', typed: number.typed })
+    typed.current = number.typed
+    const action = number.handled ? () => number.number && jump(number.number) : keys[e.key]
     if (!action) return
     e.preventDefault()
     e.stopPropagation()
@@ -107,6 +112,7 @@ export function Presenter({ deckId, fullscreen, slides: all, startSlideId, onExi
     if (message.type === 'move') play(message.move)
     else if (message.type === 'where') link.current?.send({ type: 'at', at })
     else if (message.type === 'end') exit({ tellPresenterView: false })
+    else if (message.type === 'typed') typed.current = message.typed
   })
   useEffect(() => {
     const opened = showLink(deckId, (message) => onShowMessage(message))

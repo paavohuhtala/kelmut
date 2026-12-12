@@ -10,6 +10,8 @@ export type ShowMessage =
   | { type: 'where' }
   | { type: 'at'; at: Position }
   | { type: 'end' }
+  /** A slide number being typed in either window, so the presenter view can show where Enter goes. */
+  | { type: 'typed'; typed: string }
 
 /** Both windows of one deck's show, in the same browser. */
 export function showLink(deckId: string, onMessage: (message: ShowMessage) => void) {

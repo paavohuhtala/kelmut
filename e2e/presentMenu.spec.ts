@@ -22,8 +22,8 @@ test.beforeEach(async ({ page }) => {
   await whenSaved(page)
 })
 
-test('presents with the presenter view, and either window moves both', async ({ page }) => {
-  const view = await openFromMenu(page, 'Present with presenter view')
+test('presents with the presenter view, where either window moves both and ends the presentation', async ({ page }) => {
+  let view = await openFromMenu(page, 'Present with presenter view')
   await expect(audience(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
   await expect(view.getByText('Slide 1 of 8')).toBeVisible()
   await expect(view.getByRole('region', { name: 'Speaker notes' })).toHaveText('Thank the volunteers')
@@ -39,10 +39,8 @@ test('presents with the presenter view, and either window moves both', async ({ 
   // The window closes while the key press is still being reported, which ends the press with an error.
   await Promise.all([view.waitForEvent('close'), view.keyboard.press('Escape').catch(() => {})])
   await expect(page.locator('.presenter')).toBeHidden()
-})
 
-test('ending the presentation closes the presenter view', async ({ page }) => {
-  const view = await openFromMenu(page, 'Present with presenter view')
+  view = await openFromMenu(page, 'Present with presenter view')
   const closing = view.waitForEvent('close')
   await page.keyboard.press('Escape')
   await closing
@@ -76,10 +74,16 @@ test('presents without full screen', async ({ page }) => {
   await expect(page.locator('.presenter')).toBeHidden()
 })
 
-test('shows what the next press does', async ({ page }) => {
+test('the presenter view shows what the next press does, and clicker keys work after clicking its buttons', async ({ page }) => {
   const view = await openFromMenu(page, 'Open presenter view')
   const next = view.getByRole('region', { name: 'Next' })
   await expect(next.getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
+
+  await view.getByRole('button', { name: 'Next' }).click()
+  await expect(view.getByText('Slide 2 of 8')).toBeVisible()
+  await view.keyboard.press('PageDown')
+  await expect(view.getByText('Slide 3 of 8')).toBeVisible()
+
   await view.keyboard.press('End')
   await expect(next).toContainText('End of presentation')
   await view.keyboard.press('ArrowLeft')
@@ -145,7 +149,7 @@ test('jumps to any slide from the slide list, hidden ones included', async ({ pa
   await expect(view.getByText('Slide 3 of 8')).toBeVisible()
 })
 
-test('jumps to a typed slide number in either window', async ({ page }) => {
+test('jumps to a typed slide number and blanks the audience screen from either window', async ({ page }) => {
   const view = await openFromMenu(page, 'Present with presenter view')
   const panel = view.locator('.presenter-view-next')
   await view.keyboard.type('12')
@@ -167,10 +171,7 @@ test('jumps to a typed slide number in either window', async ({ page }) => {
   await page.keyboard.type('1')
   await page.keyboard.press('Enter')
   await expect(view.getByText('Slide 1 of 8')).toBeVisible()
-})
 
-test('blanks the audience screen from either window, and a step brings it back', async ({ page }) => {
-  const view = await openFromMenu(page, 'Present with presenter view')
   const cover = page.locator('.presenter-blank')
   const notice = view.getByRole('status')
 
@@ -191,14 +192,6 @@ test('blanks the audience screen from either window, and a step brings it back',
   await expect(cover).toHaveClass(/is-black/)
   await page.keyboard.press('b')
   await expect(notice).toBeHidden()
-})
-
-test('clicker keys keep working after clicking a button in the presenter view', async ({ page }) => {
-  const view = await openFromMenu(page, 'Open presenter view')
-  await view.getByRole('button', { name: 'Next' }).click()
-  await expect(view.getByText('Slide 2 of 8')).toBeVisible()
-  await view.keyboard.press('PageDown')
-  await expect(view.getByText('Slide 3 of 8')).toBeVisible()
 })
 
 test('the presenter view follows edits made in the editor during the talk', async ({ page }) => {

@@ -3,6 +3,9 @@ import { areas, openSample, shelf } from './open'
 
 const panel = (page: Page) => page.locator('.panel')
 
+// Playwright's Firefox doesn't open the context menu for Shift+F10, though Firefox itself does.
+const keyMenuSkip = 'Shift+F10 opens no context menu in Playwright Firefox'
+
 async function switchLayout(page: Page, from: string, to: string) {
   await page.getByRole('button', { name: `Layout, ${from}` }).click()
   await page.getByRole('dialog', { name: 'Layout' }).getByRole('button', { name: to, exact: true }).click()
@@ -12,7 +15,9 @@ test.beforeEach(async ({ page }) => {
   await openSample(page)
 })
 
-test('opens with content a new layout leaves out, and takes it back on a layout with room', async ({ page }) => {
+test('opens with content a new layout leaves out, takes it back on a layout with room, and deletes it without moving the slide', async ({
+  page,
+}) => {
   await switchLayout(page, 'Title', 'Section')
   const item = shelf(page).getByRole('button', { name: 'Field report, autumn season', exact: true })
   await expect(item).toBeVisible()
@@ -20,6 +25,19 @@ test('opens with content a new layout leaves out, and takes it back on a layout 
   await switchLayout(page, 'Section', 'Two columns')
   await expect(item).toHaveCount(0)
   await expect(areas(page).nth(1)).toContainText('Field report, autumn season')
+
+  await switchLayout(page, 'Two columns', 'Section')
+  await expect(item).toBeVisible()
+  const slideTop = async () => (await page.locator('.canvas-slide').boundingBox())?.y
+  const withItem = await slideTop()
+  const card = await shelf(page).locator('.shelf-card').boundingBox()
+  const box = await panel(page).boundingBox()
+  expect(card && box && card.y + card.height).toBeLessThanOrEqual((box?.y ?? 0) + (box?.height ?? 0))
+  await shelf(page)
+    .getByRole('button', { name: /^Delete / })
+    .click()
+  await expect(shelf(page).locator('.shelf-item')).toHaveCount(0)
+  expect(await slideTop()).toBe(withItem)
 })
 
 test('places from the item menu in a chosen area, swapping what was there onto the shelf', async ({ page }) => {
@@ -42,7 +60,8 @@ test('places from the item menu in a chosen area, swapping what was there onto t
   await expect(shelf(page).getByRole('button', { name: 'Small craft still navigate by it after dark', exact: true })).toBeVisible()
 })
 
-test('places by keyboard, and Escape cancels', async ({ page }) => {
+test('places by keyboard, and Escape cancels', async ({ page, browserName }) => {
+  test.skip(browserName === 'firefox', keyMenuSkip)
   await switchLayout(page, 'Title', 'Section')
   const item = shelf(page).getByRole('button', { name: 'Field report, autumn season', exact: true })
   await item.focus()
@@ -59,11 +78,18 @@ test('places by keyboard, and Escape cancels', async ({ page }) => {
   await expect(areas(page).nth(1)).toContainText('Field report, autumn season')
 })
 
-test('selects items, adds to the selection with Ctrl, and deletes the selection', async ({ page }) => {
+test('swaps two areas by dragging, then shelves both and deletes them as a selection', async ({ page }) => {
   await page.getByRole('button', { name: 'Slide 4' }).click()
-  for (const n of [1, 2]) {
-    await areas(page).nth(n).hover()
-    await areas(page).nth(n).locator('.drag-handle').dragTo(panel(page))
+  const [left, right] = [areas(page).nth(1), areas(page).nth(2)]
+  await expect(left.locator('img')).toHaveAttribute('alt', 'Weathered tower before restoration')
+  await left.hover()
+  await left.locator('.drag-handle').dragTo(right)
+  await expect(left.locator('img')).toHaveAttribute('alt', 'Freshly painted tower after restoration')
+  await expect(right.locator('img')).toHaveAttribute('alt', 'Weathered tower before restoration')
+
+  for (const area of [left, right]) {
+    await area.hover()
+    await area.locator('.drag-handle').dragTo(panel(page))
   }
   const [first, second] = [shelf(page).locator('.shelf-item').nth(0), shelf(page).locator('.shelf-item').nth(1)]
   await first.click()
@@ -76,8 +102,19 @@ test('selects items, adds to the selection with Ctrl, and deletes the selection'
   await expect(shelf(page).locator('.shelf-item')).toHaveCount(2)
 })
 
-test('shelves an area by dragging its handle, and drags it back', async ({ page }) => {
-  await page.getByRole('button', { name: 'Slide 2' }).click()
+test('drags an area to the shelf by its corner handle, back again, and onto a slide in the rail', async ({ page }) => {
+  await page.getByRole('button', { name: 'Slide 2', exact: true }).click()
+  const text = areas(page).nth(1)
+  const handle = text.locator('.drag-handle')
+  await text.hover()
+  await expect(handle).toBeVisible()
+  const [box, handleBox] = await Promise.all([text.boundingBox(), handle.boundingBox()])
+  expect(handleBox && box && box.x + box.width - (handleBox.x + handleBox.width)).toBeLessThan(10)
+  await text.getByText('Small craft still navigate by it after dark').click()
+  await expect(handle).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(handle).toBeVisible()
+
   const image = areas(page).nth(2)
   await image.hover()
   await image.locator('.drag-handle').dragTo(panel(page))
@@ -87,55 +124,11 @@ test('shelves an area by dragging its handle, and drags it back', async ({ page 
   await item.dragTo(image)
   await expect(image).toHaveAccessibleName('Image area')
   await expect(item).toHaveCount(0)
-})
 
-test('swaps two areas by dragging', async ({ page }) => {
-  await page.getByRole('button', { name: 'Slide 4' }).click()
-  const [left, right] = [areas(page).nth(1), areas(page).nth(2)]
-  await expect(left.locator('img')).toHaveAttribute('alt', 'Weathered tower before restoration')
-  await left.hover()
-  await left.locator('.drag-handle').dragTo(right)
-  await expect(left.locator('img')).toHaveAttribute('alt', 'Freshly painted tower after restoration')
-  await expect(right.locator('img')).toHaveAttribute('alt', 'Weathered tower before restoration')
-})
-
-test('drops a shelved item on a slide in the rail', async ({ page }) => {
-  await page.getByRole('button', { name: 'Slide 2' }).click()
-  const image = areas(page).nth(2)
   await image.hover()
   await image.locator('.drag-handle').dragTo(panel(page))
   await page.getByRole('button', { name: 'New slide' }).click()
-  await shelf(page)
-    .getByRole('button', { name: /^Lighthouse/ })
-    .dragTo(page.getByRole('button', { name: 'Slide 2' }))
+  await item.dragTo(page.getByRole('button', { name: 'Slide 2' }))
   await page.getByRole('button', { name: 'Slide 2' }).click()
-  await expect(areas(page).nth(2)).toHaveAccessibleName('Image area')
-})
-
-test('deletes a shelved item without moving the slide', async ({ page }) => {
-  await switchLayout(page, 'Title', 'Section')
-  const slideTop = async () => (await page.locator('.canvas-slide').boundingBox())?.y
-  const withItem = await slideTop()
-  const card = await shelf(page).locator('.shelf-card').boundingBox()
-  const box = await panel(page).boundingBox()
-  expect(card && box && card.y + card.height).toBeLessThanOrEqual((box?.y ?? 0) + (box?.height ?? 0))
-  await shelf(page)
-    .getByRole('button', { name: /^Delete / })
-    .click()
-  await expect(shelf(page).locator('.shelf-item')).toHaveCount(0)
-  expect(await slideTop()).toBe(withItem)
-})
-
-test('the drag handle sits in the top-right corner, and hides while typing', async ({ page }) => {
-  await page.getByRole('button', { name: 'Slide 2', exact: true }).click()
-  const area = areas(page).nth(1)
-  const handle = area.locator('.drag-handle')
-  await area.hover()
-  await expect(handle).toBeVisible()
-  const [box, handleBox] = await Promise.all([area.boundingBox(), handle.boundingBox()])
-  expect(handleBox && box && box.x + box.width - (handleBox.x + handleBox.width)).toBeLessThan(10)
-  await area.getByText('Small craft still navigate by it after dark').click()
-  await expect(handle).toBeHidden()
-  await page.keyboard.press('Escape')
-  await expect(handle).toBeVisible()
+  await expect(image).toHaveAccessibleName('Image area')
 })

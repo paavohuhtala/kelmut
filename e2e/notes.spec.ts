@@ -9,8 +9,14 @@ test.beforeEach(async ({ page }) => {
   await openSample(page)
 })
 
-test('keeps notes per slide, saved when switching slides', async ({ page }) => {
-  await notesTab(page).click()
+test('switches panel tabs with arrow keys at the same height, and keeps notes per slide across reloads', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Shelf' }).click()
+  const height = (await page.locator('.panel').boundingBox())?.height
+  await page.keyboard.press('ArrowRight')
+  await expect(notesTab(page)).toBeFocused()
+  await expect(notesTab(page)).toHaveAttribute('aria-selected', 'true')
+  expect((await page.locator('.panel').boundingBox())?.height).toBe(height)
+
   await notes(page).fill('Thank the volunteers')
   await page.getByRole('button', { name: 'Slide 2' }).click()
   await expect(notes(page)).toHaveValue('')
@@ -27,13 +33,4 @@ test('a stretch of typing is one undo step', async ({ page }) => {
   await page.locator('.canvas').click({ position: { x: 5, y: 5 } })
   await page.keyboard.press('Control+z')
   await expect(notes(page)).toHaveValue('')
-})
-
-test('arrow keys switch tabs, and both tabs keep the same height', async ({ page }) => {
-  await page.getByRole('tab', { name: 'Shelf' }).click()
-  const height = (await page.locator('.panel').boundingBox())?.height
-  await page.keyboard.press('ArrowRight')
-  await expect(notesTab(page)).toBeFocused()
-  await expect(notesTab(page)).toHaveAttribute('aria-selected', 'true')
-  expect((await page.locator('.panel').boundingBox())?.height).toBe(height)
 })

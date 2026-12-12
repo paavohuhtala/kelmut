@@ -8,7 +8,7 @@ import { entryOf, updateEntry, type DeckEntry } from '../storage/decks'
 import { downloadDeck } from '../storage/saveFile'
 import { redo, undo } from '../text/undo'
 import { Editor } from './Editor'
-import { isTyping } from './keys'
+import { isTyping, undoKey } from './keys'
 
 export function EditorRoute({ entry }: { entry: DeckEntry }) {
   const [deck, store] = useDeckStore(entry.docName, blankDeck)
@@ -58,10 +58,10 @@ function useDeckEntry(entry: DeckEntry, deck: Deck | null) {
 function useUndoKeys(store: DeckStore) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase()
-      if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y') || isTyping(e.target)) return
+      const asked = undoKey(e)
+      if (!asked || isTyping(e.target)) return
       e.preventDefault()
-      if (key === 'y' || e.shiftKey) redo(store.undoManager)
+      if (asked === 'redo') redo(store.undoManager)
       else undo(store.undoManager)
     }
     window.addEventListener('keydown', onKey)

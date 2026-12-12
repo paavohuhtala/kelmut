@@ -7,6 +7,7 @@ import { Slide, type Motion } from '../render/Slide'
 import { showLink, type ShowMessage } from './showLink'
 import { perform, readShowKey } from './controls'
 import { back, forward, placeOf, resolvePlace, revealsOf, startPosition, type Blank, type Move, type Place, type Plan } from './steps'
+import { undoKey } from '../editor/keys'
 import './present.css'
 
 type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
@@ -101,7 +102,8 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     const read = readShowKey(e, typed.current, blank)
     if (read.typed !== typed.current) link.current?.send({ type: 'typed', typed: read.typed })
     typed.current = read.typed
-    if (read.handled) e.preventDefault()
+    // The browser's own undo would otherwise reach back into the last field edited before presenting.
+    if (read.handled || undoKey(e)) e.preventDefault()
     if (read.action) perform(read.action, controls)
   })
   const announce = (answer: boolean) => link.current?.send({ type: 'at', at: placeOf(slides, here), blank, answer })

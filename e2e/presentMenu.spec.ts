@@ -196,8 +196,11 @@ test('jumps to a typed slide number and blanks the audience screen from either w
 
 test('the presenter view follows edits made in the editor during the talk', async ({ page }) => {
   const view = await openFromMenu(page, 'Open presenter view')
-  await page.getByRole('textbox', { name: 'Speaker notes' }).fill('Thank the volunteers and the harbour master')
-  await page.getByRole('textbox', { name: 'Speaker notes' }).blur()
+  // Typing in the editor means switching back to its window. Without that, Firefox can hand focus back late and drop the typing.
+  await page.bringToFront()
+  const notes = page.getByRole('textbox', { name: 'Speaker notes' })
+  await notes.fill('Thank the volunteers and the harbour master')
+  await notes.blur()
   await expect(view.getByRole('region', { name: 'Speaker notes' })).toHaveText('Thank the volunteers and the harbour master')
 
   await page.getByRole('button', { name: 'Slide 1', exact: true }).click({ button: 'right' })

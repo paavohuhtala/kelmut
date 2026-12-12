@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample } from './open'
+import { areas, openSample, shelf } from './open'
 
-const areas = (page: Page) => page.locator('.canvas-slide .slot')
 const panel = (page: Page) => page.locator('.panel')
-const shelf = (page: Page) => page.getByRole('tabpanel', { name: 'Shelf' })
 
 async function switchLayout(page: Page, from: string, to: string) {
   await page.getByRole('button', { name: `Layout, ${from}` }).click()
@@ -12,12 +10,11 @@ async function switchLayout(page: Page, from: string, to: string) {
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test('opens with content a new layout leaves out, and takes it back on a layout with room', async ({ page }) => {
   await switchLayout(page, 'Title', 'Section')
-  const item = shelf(page).getByRole('button', { name: 'Field report, autumn season' })
+  const item = shelf(page).getByRole('button', { name: 'Field report, autumn season', exact: true })
   await expect(item).toBeVisible()
   await expect(shelf(page).getByText('Restoring the Kallio Point light')).toBeVisible()
   await switchLayout(page, 'Section', 'Two columns')
@@ -30,7 +27,7 @@ test('places from the item menu in a chosen area, swapping what was there onto t
   const image = areas(page).nth(2)
   await image.hover()
   await image.locator('.drag-handle').dragTo(panel(page))
-  await shelf(page).getByRole('button', { name: 'Lighthouse on a rocky islet at dusk' }).click({ button: 'right' })
+  await shelf(page).getByRole('button', { name: 'Lighthouse on a rocky islet at dusk', exact: true }).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Place' }).click()
   await expect(page.getByText('Choose an area')).toBeVisible()
   await areas(page).nth(1).click({ button: 'middle' })
@@ -42,12 +39,12 @@ test('places from the item menu in a chosen area, swapping what was there onto t
   await expect(areas(page).nth(1)).toHaveAccessibleName('Image area')
   await expect(areas(page).nth(1)).toBeFocused()
   await expect(page.getByText('Choose an area')).toHaveCount(0)
-  await expect(shelf(page).getByRole('button', { name: 'Small craft still navigate by it after dark' })).toBeVisible()
+  await expect(shelf(page).getByRole('button', { name: 'Small craft still navigate by it after dark', exact: true })).toBeVisible()
 })
 
 test('places by keyboard, and Escape cancels', async ({ page }) => {
   await switchLayout(page, 'Title', 'Section')
-  const item = shelf(page).getByRole('button', { name: 'Field report, autumn season' })
+  const item = shelf(page).getByRole('button', { name: 'Field report, autumn season', exact: true })
   await item.focus()
   await page.keyboard.press('Shift+F10')
   await page.keyboard.press('Enter')
@@ -85,7 +82,7 @@ test('shelves an area by dragging its handle, and drags it back', async ({ page 
   await image.hover()
   await image.locator('.drag-handle').dragTo(panel(page))
   await expect(image).toHaveAccessibleName('Empty area')
-  const item = shelf(page).getByRole('button', { name: 'Lighthouse on a rocky islet at dusk' })
+  const item = shelf(page).getByRole('button', { name: 'Lighthouse on a rocky islet at dusk', exact: true })
   await expect(item).toBeVisible()
   await item.dragTo(image)
   await expect(image).toHaveAccessibleName('Image area')
@@ -122,7 +119,9 @@ test('deletes a shelved item without moving the slide', async ({ page }) => {
   const card = await shelf(page).locator('.shelf-card').boundingBox()
   const box = await panel(page).boundingBox()
   expect(card && box && card.y + card.height).toBeLessThanOrEqual((box?.y ?? 0) + (box?.height ?? 0))
-  await shelf(page).getByRole('button', { name: 'Delete' }).click()
+  await shelf(page)
+    .getByRole('button', { name: /^Delete / })
+    .click()
   await expect(shelf(page).locator('.shelf-item')).toHaveCount(0)
   expect(await slideTop()).toBe(withItem)
 })

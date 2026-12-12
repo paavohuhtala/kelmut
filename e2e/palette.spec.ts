@@ -1,13 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample } from './open'
+import { areas, openSample } from './open'
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Commands' })
 const search = (page: Page) => page.getByRole('combobox', { name: 'Search commands' })
-const areas = (page: Page) => page.locator('.canvas-slide .slot')
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test('finds a layout by group and name and applies it', async ({ page }) => {
@@ -71,4 +69,19 @@ test('undo is there after a change', async ({ page }) => {
   await search(page).fill('undo')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Slide 2', exact: true })).toBeVisible()
+})
+
+test('Escape closes only the palette, not split mode under it', async ({ page }) => {
+  await page.keyboard.press('s')
+  await expect(page.locator('.canvas-slide.is-splitting')).toHaveCount(1)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Escape')
+  await expect(palette(page)).toHaveCount(0)
+  await expect(page.locator('.canvas-slide.is-splitting')).toHaveCount(1)
+})
+
+test('a click outside the palette closes it', async ({ page }) => {
+  await page.keyboard.press('Control+k')
+  await page.mouse.click(5, 5)
+  await expect(palette(page)).toHaveCount(0)
 })

@@ -7,7 +7,6 @@ const notes = (page: Page) => page.getByRole('textbox', { name: 'Speaker notes' 
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test('keeps notes per slide, saved when switching slides', async ({ page }) => {

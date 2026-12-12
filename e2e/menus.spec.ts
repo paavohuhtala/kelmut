@@ -1,13 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample } from './open'
+import { areas, openSample } from './open'
 
-const areas = (page: Page) => page.locator('.canvas-slide .slot')
 const menu = (page: Page) => page.getByRole('menu')
 const item = (page: Page, name: string) => menu(page).getByRole('menuitem', { name })
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test('opens the area menu from the keyboard, splits, and focuses the new area', async ({ page }) => {
@@ -35,7 +33,9 @@ test('moves content to the shelf from the area menu', async ({ page }) => {
   await areas(page).nth(1).click({ button: 'right' })
   await item(page, 'Move to shelf').click()
   await expect(areas(page).nth(1)).toHaveAccessibleName('Empty area')
-  await expect(page.getByRole('tabpanel', { name: 'Shelf' }).getByRole('button', { name: 'Field report, autumn season' })).toBeVisible()
+  await expect(
+    page.getByRole('tabpanel', { name: 'Shelf' }).getByRole('button', { name: 'Field report, autumn season', exact: true }),
+  ).toBeVisible()
 })
 
 test('clears formatting from the area menu', async ({ page }) => {

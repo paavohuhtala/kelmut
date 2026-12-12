@@ -44,7 +44,8 @@ export function BottomPanel({ state, onState, shelfCount, accepting, onDrop, chi
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
-    const next = tabOrder[(tabOrder.indexOf(tab) + 1) % tabOrder.length]
+    const step = e.key === 'ArrowRight' ? 1 : tabOrder.length - 1
+    const next = tabOrder[(tabOrder.indexOf(tab) + step) % tabOrder.length]
     onState({ open: true, tab: next })
     e.currentTarget.parentElement?.querySelector<HTMLElement>(`#${CSS.escape(`${id}-${next}`)}`)?.focus()
   }

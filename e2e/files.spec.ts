@@ -6,7 +6,7 @@ import { pasteImage } from './pasteImage'
 test('exports a deck and imports it in another browser, images included', async ({ page, browser }, testInfo) => {
   await openSample(page)
   await pasteImage(page, 'harbour')
-  await expect(page.locator('.panel').getByRole('button', { name: 'harbour' })).toBeVisible()
+  await expect(page.locator('.panel').getByRole('button', { name: 'harbour', exact: true })).toBeVisible()
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export' }).click()
   const file = testInfo.outputPath('deck.kelmut')

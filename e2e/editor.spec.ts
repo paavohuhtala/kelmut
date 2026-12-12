@@ -6,7 +6,6 @@ const canvasSlide = (page: Page) => page.locator('.canvas .slide')
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test.describe('theme gallery', () => {

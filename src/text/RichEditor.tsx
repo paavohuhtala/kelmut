@@ -12,14 +12,16 @@ import type { UndoManager, XmlFragment } from 'yjs'
 import { listBindings, mergeAdjacentLists } from './listCommands'
 import { pastePlugin } from './paste'
 import type { RichKind } from './richDoc'
+import { modKey } from '../editor/keys'
 import { linkFromTyped, schemaFor } from './schema'
 import { redo, undo, undoSelection } from './undo'
+import { areaSelector } from '../render/areaSelector'
 
 const CLEAR_FORMATTING = 'kelmut-clear-formatting'
 
 /** Clears formatting in an area's text from outside the editor: the selection's, or all of it with nothing selected. */
 export const clearFormatting = (slotId: string) =>
-  document.querySelectorAll(`[data-slot-id="${CSS.escape(slotId)}"] .rich`).forEach((el) => el.dispatchEvent(new Event(CLEAR_FORMATTING)))
+  document.querySelectorAll(`${areaSelector(slotId)} .rich`).forEach((el) => el.dispatchEvent(new Event(CLEAR_FORMATTING)))
 
 type Props = {
   fragment: XmlFragment
@@ -186,9 +188,9 @@ function FormatBar({ view, linking, onLinkingChange }: FormatBarProps) {
   }
 
   const buttons = [
-    { label: 'Bold', shortcut: 'Ctrl+B', Icon: Bold, mark: schema.marks.strong },
-    { label: 'Italic', shortcut: 'Ctrl+I', Icon: Italic, mark: schema.marks.em },
-    { label: 'Inline code', shortcut: 'Ctrl+E', Icon: Code, mark: schema.marks.code },
+    { label: 'Bold', shortcut: `${modKey}B`, Icon: Bold, mark: schema.marks.strong },
+    { label: 'Italic', shortcut: `${modKey}I`, Icon: Italic, mark: schema.marks.em },
+    { label: 'Inline code', shortcut: `${modKey}E`, Icon: Code, mark: schema.marks.code },
   ]
 
   return createPortal(
@@ -235,7 +237,13 @@ function FormatBar({ view, linking, onLinkingChange }: FormatBarProps) {
               <Unlink size={15} strokeWidth={2} />
             </button>
           ) : (
-            <button type="button" className="icon-button" aria-label="Link" title="Link (Ctrl+K)" onClick={() => onLinkingChange(true)}>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Link"
+              title={`Link (${modKey}K)`}
+              onClick={() => onLinkingChange(true)}
+            >
               <Link size={15} strokeWidth={2} />
             </button>
           )}

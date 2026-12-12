@@ -1,10 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample } from './open'
+import { areas, menuItem, openSample, thumbs } from './open'
 
-const areas = (page: Page) => page.locator('.canvas-slide .slot')
-const thumbs = (page: Page) => page.locator('.thumb')
 const content = (page: Page, n: number) => thumbs(page).nth(n).locator('.thumb-slide')
-const menuItem = (page: Page, name: string) => page.getByRole('menu').getByRole('menuitem', { name })
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)

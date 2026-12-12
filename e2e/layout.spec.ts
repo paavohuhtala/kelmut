@@ -5,7 +5,6 @@ const canvasFrame = (page: Page) => page.locator('.canvas-slide > .slide-frame')
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test('names the layout and previews another on hover', async ({ page }) => {

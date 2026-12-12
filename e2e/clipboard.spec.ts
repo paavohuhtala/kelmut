@@ -1,8 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample } from './open'
+import { areas, menuItem, openSample, thumbs } from './open'
 
-const areas = (page: Page) => page.locator('.canvas-slide .slot')
-const thumbs = (page: Page) => page.locator('.thumb')
 const content = (page: Page, n: number) => thumbs(page).nth(n).locator('.thumb-slide')
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
@@ -69,8 +67,6 @@ test('pastes copied content into text as plain text', async ({ page }) => {
   await expect(areas(page).nth(1)).toContainText('Field report, autumn seasonRestoring the Kallio Point light')
   await expect(areas(page)).toHaveCount(2)
 })
-
-const menuItem = (page: Page, name: string) => page.getByRole('menu').getByRole('menuitem', { name })
 
 test('copies from the area menu and pastes with the keyboard', async ({ page }) => {
   await splitSubtitle(page)

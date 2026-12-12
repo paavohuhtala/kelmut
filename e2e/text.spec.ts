@@ -7,7 +7,6 @@ const area = (page: Page, index: number) => canvas(page).locator('.slot').nth(in
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test('types into a heading, keeps it, and shows it in the rail', async ({ page }) => {

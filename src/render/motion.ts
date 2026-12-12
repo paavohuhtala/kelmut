@@ -1,5 +1,6 @@
 import { slotsInOrder } from '../model/tree'
 import type { LayoutNode, SlotNode } from '../model/types'
+import { areaSelector } from './areaSelector'
 
 export const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -24,7 +25,7 @@ export function playEntrances(slide: HTMLElement, slots: SlotNode[]) {
   const stagger = parseFloat(style.getPropertyValue('--motion-stagger')) || 0
   const easing = style.getPropertyValue('--motion-ease').trim() || 'ease-out'
   slots.forEach((slot, i) => {
-    const el = slide.querySelector<HTMLElement>(`[data-slot-id="${slot.id}"] > :first-child`)
+    const el = slide.querySelector<HTMLElement>(`${areaSelector(slot.id)} > :first-child`)
     const effect = slot.block && effects[style.getPropertyValue(`--enter-${slot.block.kind}`).trim()]
     if (el && effect) el.animate(effect, { duration, easing, delay: i * stagger, fill: 'backwards' })
   })

@@ -64,6 +64,7 @@ type CardProps = {
 
 function ShelfCard({ item, selected, onDrag, onClick, onContextMenu, onDelete, onDiscard }: CardProps) {
   const { block } = item
+  const name = blockSummary(block) || blockKindLabel[block.kind]
   return (
     <li className={selected ? 'shelf-card is-selected' : 'shelf-card'}>
       <button
@@ -76,7 +77,7 @@ function ShelfCard({ item, selected, onDrag, onClick, onContextMenu, onDelete, o
         }}
         onDragEnd={() => onDrag(null)}
         className="shelf-item"
-        aria-label={blockSummary(block) || blockKindLabel[block.kind]}
+        aria-label={name}
         aria-pressed={selected}
         onClick={onClick}
         onContextMenu={onContextMenu}
@@ -91,7 +92,7 @@ function ShelfCard({ item, selected, onDrag, onClick, onContextMenu, onDelete, o
         </span>
         <span className="shelf-source">{item.sourceTitle}</span>
       </button>
-      <button type="button" className="icon-button shelf-discard" aria-label="Delete" title="Delete" onClick={onDiscard}>
+      <button type="button" className="icon-button shelf-discard" aria-label={`Delete ${name}`} title="Delete" onClick={onDiscard}>
         <X size={14} aria-hidden />
       </button>
     </li>

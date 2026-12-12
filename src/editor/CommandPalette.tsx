@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { MenuItem } from './ContextMenu'
+import { useDismiss } from './useDismiss'
 
 export type CommandGroup = { name: string; commands: MenuItem[] }
 
@@ -25,13 +26,10 @@ export function CommandPalette({ groups, onClose }: Props) {
     const element = dialog.current
     if (!element) return
     element.showModal()
-    // A press on the backdrop lands on the dialog itself, since its content fills it.
-    const onBackdrop = (e: MouseEvent) => {
-      if (e.target === element) element.close()
-    }
-    element.addEventListener('click', onBackdrop)
-    return () => element.removeEventListener('click', onBackdrop)
   }, [])
+  const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  useDismiss([input, list], () => dialog.current?.close())
 
   const { visible, flat } = useMemo(() => {
     const all: MenuItem[] = []
@@ -60,6 +58,7 @@ export function CommandPalette({ groups, onClose }: Props) {
   return (
     <dialog ref={dialog} className="palette" aria-label="Commands" onClose={onClose}>
       <input
+        ref={input}
         className="palette-input"
         role="combobox"
         aria-expanded
@@ -86,6 +85,7 @@ export function CommandPalette({ groups, onClose }: Props) {
       />
       {/* A select can't be driven from a search field, so this is a listbox. */}
       <div
+        ref={list}
         id={`${id}-list`}
         className="palette-list"
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role

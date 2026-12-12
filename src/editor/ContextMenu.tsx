@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 
+import { useDismiss } from './useDismiss'
+
 export type MenuItem = { label: string; onSelect: () => void; shortcut?: string; disabled?: boolean }
 export type Point = { x: number; y: number }
 
@@ -31,6 +33,7 @@ export function ContextMenu({ at, groups, onClose, anchor }: Props) {
   useEffect(() => {
     onCloseRef.current = onClose
   })
+  useDismiss(anchor ? [ref, anchor] : [ref], onClose)
 
   useLayoutEffect(() => {
     const element = ref.current
@@ -46,12 +49,8 @@ export function ContextMenu({ at, groups, onClose, anchor }: Props) {
     const items = () => Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
     items()[0]?.focus()
     const close = () => onCloseRef.current()
-    const onPointer = (e: PointerEvent) => {
-      const target = e.target as Node
-      if (!ref.current?.contains(target) && !anchor?.current?.contains(target)) close()
-    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Tab') {
         e.preventDefault()
         e.stopPropagation()
         close()
@@ -63,12 +62,10 @@ export function ContextMenu({ at, groups, onClose, anchor }: Props) {
         list[(next + list.length) % list.length]?.focus()
       }
     }
-    window.addEventListener('pointerdown', onPointer, true)
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', close)
     window.addEventListener('resize', close)
     return () => {
-      window.removeEventListener('pointerdown', onPointer, true)
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('blur', close)
       window.removeEventListener('resize', close)
@@ -76,7 +73,7 @@ export function ContextMenu({ at, groups, onClose, anchor }: Props) {
       if (opener?.isConnected && (!document.activeElement || document.activeElement === document.body))
         opener.focus({ preventScroll: true })
     }
-  }, [opener, anchor])
+  }, [opener])
 
   return (
     <div ref={ref} className="context-menu" role="menu" style={position}>

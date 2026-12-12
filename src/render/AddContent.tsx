@@ -3,6 +3,7 @@ import { emptyBlock, imageBlock } from '../model/blocks'
 import { blockKindLabel, blockKinds, type Block, type BlockKind, type SlotNode } from '../model/types'
 import { pickImage } from '../storage/pickImage'
 import { useEditing } from './editing'
+import { areaSelector } from './areaSelector'
 
 export const kindIcon: Record<BlockKind, LucideIcon> = { heading: Heading, text: Type, image: Image, quote: Quote, code: Code }
 
@@ -48,7 +49,7 @@ export function AddContent({ slot }: { slot: SlotNode }) {
               if (!block) return
               setSlotBlock(slot.id, block)
               // New text is ready to type into.
-              requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-slot-id="${slot.id}"] [contenteditable]`)?.focus())
+              requestAnimationFrame(() => document.querySelector<HTMLElement>(`${areaSelector(slot.id)} [contenteditable]`)?.focus())
             }}
           >
             <Icon size={18} strokeWidth={1.75} />

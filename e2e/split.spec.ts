@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample } from './open'
+import { areas, openSample } from './open'
 
-const areas = (page: Page) => page.locator('.canvas-slide .slot')
 const layoutButton = (page: Page) => page.getByRole('button', { name: /^Layout, / })
 
 async function clickIn(page: Page, index: number, fx: number, fy: number) {
@@ -14,7 +13,6 @@ async function clickIn(page: Page, index: number, fx: number, fy: number) {
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
   await page.getByRole('button', { name: 'Slide 2' }).click()
 })
 

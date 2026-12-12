@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { EditorRoute } from './editor/Editor'
+import { EditorRoute } from './editor/EditorRoute'
 import { Home } from './home/Home'
 import { PresenterViewRoute } from './present/PresenterView'
 import { ThemeSheet } from './render/ThemeSheet'

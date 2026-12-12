@@ -73,9 +73,9 @@ export const blockKindLabel: Record<BlockKind, string> = {
 /** Only images can reach the slide edge. Text always keeps the theme's margin. */
 export const canBleed = (block: Block | null) => !block || block.kind === 'image'
 
-/** First line of a block's text, for titles, outlines and shelf previews. */
 /** All of a block's text: what it says, or for an image its alt text. */
 export const blockText = (block: Block) =>
   block.kind === 'image' ? block.alt : block.kind === 'code' ? block.code : plainText(block.content)
 
+/** First line of a block's text, for titles, outlines and shelf previews. */
 export const blockSummary = (block: Block) => blockText(block).split('\n')[0]

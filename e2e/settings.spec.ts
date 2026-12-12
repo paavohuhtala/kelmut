@@ -1,12 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSample } from './open'
+import { areas, openSample } from './open'
 
 const settings = (page: Page) => page.getByRole('complementary', { name: 'Settings' })
-const areas = (page: Page) => page.locator('.canvas-slide .slot')
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
-  await expect(page.locator('.thumb')).toHaveCount(8)
 })
 
 test('shows slide settings, inverts colours and hides the slide', async ({ page }) => {

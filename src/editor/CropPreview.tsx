@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { placement, type Crop } from '../model/crop'
 import { useAssetUrl } from '../storage/assets'
+import { areaSelector } from '../render/areaSelector'
 
 const PREVIEW_HEIGHT = 140
 
@@ -23,7 +24,7 @@ export function CropPreview({
   const url = useAssetUrl(src)
   const image = useRef<HTMLImageElement>(null)
   const shownRef = useRef<HTMLSpanElement>(null)
-  const frameOf = useCallback(() => document.querySelector(`.canvas-slide [data-slot-id="${CSS.escape(slotId)}"] .b-image-frame`), [slotId])
+  const frameOf = useCallback(() => document.querySelector(`.canvas-slide ${areaSelector(slotId)} .b-image-frame`), [slotId])
 
   // The area's shape decides what the crop shows, so its size comes from the canvas. The result goes straight to the
   // page, since nothing else renders from it.

@@ -1,10 +1,9 @@
 import { PanelRight, SquareSplitHorizontal } from 'lucide-react'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { imageBlock } from '../model/blocks'
 import {
   addContent,
   applyLayout,
-  blankDeck,
   blankLike,
   deleteSlide,
   discardFromShelf,
@@ -54,21 +53,17 @@ import { openPresenterView } from '../present/showLink'
 import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
-import { useDeckStore } from '../store/useDeckStore'
-import { entryOf, updateEntry, type DeckEntry } from '../storage/decks'
 import { readImageFile } from '../storage/pickImage'
-import { downloadDeck } from '../storage/saveFile'
 import { hasFormatting } from '../text/richDoc'
 import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
-import { goHome } from '../route'
 import { ThemeContext, themes } from '../themes'
 import { CommandPalette, type CommandGroup } from './CommandPalette'
-import { clipFormats, loneImageTypes, readClip, readClipboard, writeClipboard, type Clip } from './clipboard'
+import type { Clip } from './clipboard'
 import { ContextMenu, menuPoint, type MenuItem, type Point } from './ContextMenu'
 import { DeckBar } from './DeckBar'
 import type { Drag } from './drag'
-import { isTyping } from './keys'
+import { altKey, isTyping, modKey } from './keys'
 import { LayoutPicker } from './LayoutPicker'
 import { Rail } from './Rail'
 import { SettingsPanel } from './SettingsPanel'
@@ -78,14 +73,13 @@ import { Shelf } from './Shelf'
 import { SplitSurface } from './SplitSurface'
 import type { SplitTarget } from './splitTargets'
 import { ThemeGallery } from './ThemeGallery'
+import { useEditorClipboard } from './useEditorClipboard'
+import { useNotice } from './useNotice'
 import './editor.css'
-
-const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
-const modKey = isMac ? '⌘' : 'Ctrl+'
-const altKey = isMac ? '⌥' : 'Alt+'
+import { areaSelector } from '../render/areaSelector'
 
 const focusArea = (slotId: string) =>
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`.canvas-slide [data-slot-id="${CSS.escape(slotId)}"]`)?.focus())
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`.canvas-slide ${areaSelector(slotId)}`)?.focus())
 
 /** Swaps an area's content with its nearest neighbour that takes it, and follows the content there. */
 function swapToNeighbour(
@@ -103,61 +97,9 @@ function swapToNeighbour(
   focusArea(target.id)
 }
 
-export function EditorRoute({ entry }: { entry: DeckEntry }) {
-  const [deck, store] = useDeckStore(entry.docName, blankDeck)
-  useUndoKeys(store)
-  useDeckEntry(entry, deck)
-  return (
-    deck && <Editor deckId={entry.id} deck={deck} store={store} onHome={() => goHome(entry.id)} onExport={() => void downloadDeck(entry)} />
-  )
-}
-
-// Typing changes the deck on every key, so its entry is saved once edits pause.
-const ENTRY_SAVE_MS = 1000
-
-/** Keeps the home screen's copy of the deck current. Opening a deck changes nothing. */
-function useDeckEntry(entry: DeckEntry, deck: Deck | null) {
-  const opened = useRef<Deck | null>(null)
-  const unsaved = useRef<Deck | null>(null)
-  const save = useEffectEvent(() => {
-    if (unsaved.current) void updateEntry(entryOf(entry.id, entry.docName, unsaved.current))
-    unsaved.current = null
-  })
-  useEffect(() => {
-    if (!deck) return
-    opened.current ??= deck
-    if (deck === opened.current) return
-    unsaved.current = deck
-    const timer = setTimeout(save, ENTRY_SAVE_MS)
-    return () => clearTimeout(timer)
-  }, [deck])
-  useEffect(() => {
-    const onPageHide = () => save()
-    window.addEventListener('pagehide', onPageHide)
-    return () => {
-      window.removeEventListener('pagehide', onPageHide)
-      save()
-    }
-  }, [])
-}
-
-function useUndoKeys(store: DeckStore) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase()
-      if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y') || isTyping(e.target)) return
-      e.preventDefault()
-      if (key === 'y' || e.shiftKey) redo(store.undoManager)
-      else undo(store.undoManager)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [store])
-}
-
 type Props = { deckId: string; deck: Deck; store: DeckStore; onHome: () => void; onExport: () => void }
 
-function Editor({ deckId, deck, store, onHome, onExport }: Props) {
+export function Editor({ deckId, deck, store, onHome, onExport }: Props) {
   const { update } = store
   const { slides } = deck
   const [current, setCurrent] = useState({ id: slides[0].id, index: 0 })
@@ -324,100 +266,30 @@ function Editor({ deckId, deck, store, onHome, onExport }: Props) {
     selectSlide(slides[index === 0 ? 1 : index - 1].id)
   }
 
-  // The focused thumbnail copies its slide, and a selected area its content. Inside text the browser copies text.
-  const clipOfFocus = (): Clip | null => {
-    const focused = document.activeElement
-    if (focused?.closest('.rail .thumb')) return { kind: 'slide', slide }
-    if (isTyping(focused) || !focused?.closest('.canvas-slide')) return null
-    return selectedSlot?.block ? { kind: 'block', block: selectedSlot.block } : null
-  }
-
   /** Removes what was cut: an area's content, or a slide unless it is the last one. */
   const removeCut = (clip: Clip, slotId: string | null) => {
     if (clip.kind === 'block' && slotId) editRoot((root) => setBlock(root, slotId, null))
     else if (clip.kind === 'slide' && slides.length > 1) removeSlide(clip.slide)
   }
 
-  const pasteClip = (clip: Clip) => {
-    if (clip.kind === 'slide') insertSlideAt(slides.findIndex((s) => s.id === slide.id) + 1, clip.slide)
-    else addBlocks([clip.block])
-  }
-
-  const pasteImages = async (images: Blob[]) => {
-    const picked = await Promise.all(images.map(readImageFile))
+  const paste = async (pasted: Clip | Blob[]) => {
+    if (!Array.isArray(pasted)) {
+      if (pasted.kind === 'slide') insertSlideAt(slides.findIndex((s) => s.id === slide.id) + 1, pasted.slide)
+      else addBlocks([pasted.block])
+      return
+    }
+    const picked = await Promise.all(pasted.map(readImageFile))
     addBlocks(picked.map((p) => imageBlock(p.src, p.alt)))
   }
 
-  const onCopy = useEffectEvent((e: ClipboardEvent, cut: boolean) => {
-    const clip = e.clipboardData && clipOfFocus()
-    if (!clip || !e.clipboardData) return
-    e.preventDefault()
-    for (const [type, value] of Object.entries(clipFormats(clip))) e.clipboardData.setData(type, value)
-    if (cut) removeCut(clip, selectedSlotId)
+  const clipboardItems = useEditorClipboard({
+    slide,
+    selectedSlotId,
+    selectedBlock: selectedSlot?.block ?? null,
+    removeCut,
+    paste,
+    notify: setNotice,
   })
-
-  const onPaste = useEffectEvent((e: ClipboardEvent) => {
-    const data = e.clipboardData
-    const focused = document.activeElement
-    if (!data || focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) return
-    const clip = readClip(data.getData('text/html'))
-    if (clip) {
-      if (isTyping(focused)) return
-      e.preventDefault()
-      pasteClip(clip)
-      return
-    }
-    // A paste event lists files under one "Files" type, so their own types say which are images.
-    const images = loneImageTypes([...data.types, ...Array.from(data.files, (file) => file.type)]).length
-      ? Array.from(data.files).filter((file) => file.type.startsWith('image/'))
-      : []
-    if (!images.length) return
-    e.preventDefault()
-    void pasteImages(images)
-  })
-
-  const pasteFromClipboard = async () => {
-    const pasted = await readClipboard()
-    if (Array.isArray(pasted)) await pasteImages(pasted)
-    else if (pasted) pasteClip(pasted)
-  }
-
-  const clipboardItems = (clip: Clip | null, slotId: string | null): MenuItem[] => [
-    ...(clip
-      ? [
-          {
-            label: 'Cut',
-            shortcut: `${modKey}X`,
-            onSelect: () =>
-              void writeClipboard(clip).then(
-                () => removeCut(clip, slotId),
-                () => setNotice(`Couldn't cut. Allow clipboard access for this site, or press ${modKey}X.`),
-              ),
-          },
-          {
-            label: 'Copy',
-            shortcut: `${modKey}C`,
-            onSelect: () =>
-              void writeClipboard(clip).catch(() => setNotice(`Couldn't copy. Allow clipboard access for this site, or press ${modKey}C.`)),
-          },
-        ]
-      : []),
-    { label: 'Paste', shortcut: `${modKey}V`, onSelect: () => void pasteFromClipboard() },
-  ]
-
-  useEffect(() => {
-    const copy = (e: ClipboardEvent) => onCopy(e, false)
-    const cut = (e: ClipboardEvent) => onCopy(e, true)
-    const paste = (e: ClipboardEvent) => onPaste(e)
-    window.addEventListener('copy', copy)
-    window.addEventListener('cut', cut)
-    window.addEventListener('paste', paste)
-    return () => {
-      window.removeEventListener('copy', copy)
-      window.removeEventListener('cut', cut)
-      window.removeEventListener('paste', paste)
-    }
-  }, [])
 
   const areaMenu = (slot: SlotNode): MenuItem[][] => {
     const { block } = slot
@@ -737,19 +609,6 @@ function Editor({ deckId, deck, store, onHome, onExport }: Props) {
       )}
     </ThemeContext>
   )
-}
-
-const NOTICE_MS = 6000
-
-/** A message that clears itself after a few seconds. */
-function useNotice() {
-  const [notice, setNotice] = useState<string | null>(null)
-  useEffect(() => {
-    if (!notice) return
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS)
-    return () => clearTimeout(timer)
-  }, [notice])
-  return [notice, setNotice] as const
 }
 
 function SpeakerNotes({ slide, onCommit }: { slide: SlideData; onCommit: (notes: string) => void }) {

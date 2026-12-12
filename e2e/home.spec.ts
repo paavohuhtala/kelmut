@@ -79,3 +79,23 @@ test('the deck card grows into the slide, and shrinks back', async ({ page }) =>
   await expect(card(page, 'Kallio Point light')).toBeVisible()
   await expect.poll(morphs).toBe(2)
 })
+
+test('a deck deleted in another tab closes there and stays deleted', async ({ page, context }) => {
+  await page.getByRole('button', { name: 'New deck' }).click()
+  await expect(page.locator('.thumb')).toHaveCount(1)
+  const home = await context.newPage()
+  await home.goto('/')
+  await card(home, 'Untitled deck').press('Delete')
+  await home.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible()
+  await expect(page.locator('.deck-card')).toHaveCount(1)
+})
+
+test('stays empty once every deck is deleted', async ({ page }) => {
+  await card(page, 'Kallio Point light').press('Delete')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.locator('.deck-card')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible()
+  await expect(page.locator('.deck-card')).toHaveCount(0)
+})

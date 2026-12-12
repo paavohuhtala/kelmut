@@ -49,10 +49,17 @@ export function unpackDeck(bytes: Uint8Array): DeckFile {
     if (!file) throw new DeckFileError(`Missing ${name}`)
     return file
   }
-  const manifest = JSON.parse(strFromU8(read('manifest.json'))) as Partial<Manifest>
+  const json = <T>(name: string) => {
+    try {
+      return JSON.parse(strFromU8(read(name))) as T
+    } catch (error) {
+      throw error instanceof DeckFileError ? error : new DeckFileError(`Damaged ${name}`, { cause: error })
+    }
+  }
+  const manifest = json<Partial<Manifest>>('manifest.json')
   if (manifest.format !== FORMAT) throw new DeckFileError('Not a Kelmut deck')
   if (manifest.version !== VERSION) throw new DeckFileError(`Unsupported version ${manifest.version}`)
   const assets: DeckFile['assets'] = new Map()
   for (const [hash, type] of Object.entries(manifest.assets ?? {})) assets.set(hash, { type, bytes: read(`assets/${hash}`) })
-  return { deck: JSON.parse(strFromU8(read('deck.json'))) as Deck, update: read('deck.yjs'), assets }
+  return { deck: json<Deck>('deck.json'), update: read('deck.yjs'), assets }
 }

@@ -5,7 +5,7 @@ import { blankDeck } from '../model/ops'
 import { Slide } from '../render/Slide'
 import { openDeck } from '../route'
 import { DeckFileError } from '../storage/deckFile'
-import { createDeck, deleteDeck, importDeck, listDecks, type DeckEntry } from '../storage/decks'
+import { createDeck, deleteDeck, deleteUnusedImages, importDeck, listDecks, type DeckEntry } from '../storage/decks'
 import { downloadDeck } from '../storage/saveFile'
 import { ThemeContext } from '../themes'
 import './home.css'
@@ -40,7 +40,10 @@ export function Home() {
   useEffect(() => {
     document.title = 'Decks'
     let cancelled = false
-    void listDecks().then((entries) => !cancelled && setDecks(entries))
+    void listDecks().then((entries) => {
+      if (!cancelled) setDecks(entries)
+      return deleteUnusedImages()
+    })
     return () => {
       cancelled = true
     }

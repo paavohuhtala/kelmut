@@ -5,7 +5,7 @@ import { PresenterViewRoute } from './present/PresenterView'
 import { ThemeSheet } from './render/ThemeSheet'
 import { UpdateNotice } from './UpdateNotice'
 import { navigate, useRoute } from './route'
-import { getDeck, type DeckEntry } from './storage/decks'
+import { getDeck, watchDeletion, type DeckEntry } from './storage/decks'
 
 export function App() {
   return (
@@ -33,8 +33,10 @@ function DeckRoute({ id, presenterView }: { id: string; presenterView: string | 
       if (found) setEntry(found)
       else navigate('', { replace: true })
     })
+    const stopWatching = watchDeletion(id, () => navigate('', { replace: true }))
     return () => {
       cancelled = true
+      stopWatching()
     }
   }, [id])
   if (!entry) return null

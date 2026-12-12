@@ -1,40 +1,29 @@
 import { useEffect, useState } from 'react'
+import { objectStore } from './idb'
 
 // Images live outside the deck document as blobs keyed by their SHA-256, so the same image placed twice is stored
 // once, the document stays small, and two blocks with the same picture share a reference.
 const PREFIX = 'asset:'
-const STORE = 'blobs'
 
 export const isAssetRef = (src: string) => src.startsWith(PREFIX)
 
-let database: Promise<IDBDatabase> | null = null
-function open() {
-  database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('kelmut-assets', 1)
-    request.addEventListener('upgradeneeded', () => request.result.createObjectStore(STORE))
-    request.addEventListener('success', () => resolve(request.result))
-    request.addEventListener('error', () => reject(request.error))
-  })
-  return database
-}
-
-async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T>) {
-  const store = (await open()).transaction(STORE, mode).objectStore(STORE)
-  return new Promise<T>((resolve, reject) => {
-    const request = fn(store)
-    request.addEventListener('success', () => resolve(request.result))
-    request.addEventListener('error', () => reject(request.error))
-  })
-}
+const blobs = objectStore('kelmut-assets', 'blobs')
 
 export async function putAsset(blob: Blob) {
   const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
   const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-  if (!(await run('readonly', (s) => s.getKey(hash)))) await run('readwrite', (s) => s.put(blob, hash))
+  if (!(await blobs.run('readonly', (s) => s.getKey(hash)))) await blobs.run('readwrite', (s) => s.put(blob, hash))
   return PREFIX + hash
 }
 
-export const getAsset = (src: string) => run<Blob | undefined>('readonly', (s) => s.get(src.slice(PREFIX.length)))
+export const getAsset = (src: string) => blobs.run<Blob | undefined>('readonly', (s) => s.get(src.slice(PREFIX.length)))
+
+export const storedAssets = async () => (await blobs.run('readonly', (s) => s.getAllKeys())).map((hash) => PREFIX + String(hash))
+
+export const deleteAssets = (srcs: string[]) =>
+  blobs.run('readwrite', (s) => {
+    for (const src of srcs) s.delete(src.slice(PREFIX.length))
+  })
 
 // Object URLs keep their blob in memory, so each is released once nothing shows it.
 // `ready` holds the URL once known, so a slide that mounts while another shows the image renders it at once. A view

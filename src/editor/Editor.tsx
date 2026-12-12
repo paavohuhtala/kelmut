@@ -55,7 +55,7 @@ import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
 import { useDeckStore } from '../store/useDeckStore'
-import { entryOf, saveEntry, type DeckEntry } from '../storage/decks'
+import { entryOf, updateEntry, type DeckEntry } from '../storage/decks'
 import { readImageFile } from '../storage/pickImage'
 import { downloadDeck } from '../storage/saveFile'
 import { hasFormatting } from '../text/richDoc'
@@ -112,14 +112,33 @@ export function EditorRoute({ entry }: { entry: DeckEntry }) {
   )
 }
 
-/** Keeps the home screen's copy of the title, theme and first slide current. Opening a deck changes nothing. */
+// Typing changes the deck on every key, so its entry is saved once edits pause.
+const ENTRY_SAVE_MS = 1000
+
+/** Keeps the home screen's copy of the deck current. Opening a deck changes nothing. */
 function useDeckEntry(entry: DeckEntry, deck: Deck | null) {
   const opened = useRef<Deck | null>(null)
+  const unsaved = useRef<Deck | null>(null)
+  const save = useEffectEvent(() => {
+    if (unsaved.current) void updateEntry(entryOf(entry.id, entry.docName, unsaved.current))
+    unsaved.current = null
+  })
   useEffect(() => {
     if (!deck) return
     opened.current ??= deck
-    if (deck !== opened.current) void saveEntry(entryOf(entry.id, entry.docName, deck))
-  }, [deck, entry])
+    if (deck === opened.current) return
+    unsaved.current = deck
+    const timer = setTimeout(save, ENTRY_SAVE_MS)
+    return () => clearTimeout(timer)
+  }, [deck])
+  useEffect(() => {
+    const onPageHide = () => save()
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      save()
+    }
+  }, [])
 }
 
 function useUndoKeys(store: DeckStore) {

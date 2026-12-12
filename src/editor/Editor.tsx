@@ -7,7 +7,6 @@ import {
   blankLike,
   deleteSlide,
   discardFromShelf,
-  duplicateOf,
   displacesContent,
   editLayout,
   emptySlotFor,
@@ -36,34 +35,23 @@ import {
   slotsInOrder,
   swapNeighbour,
 } from '../model/tree'
-import { layoutIds, layoutNames, layoutOf, type LayoutId } from '../model/layouts'
-import {
-  canBleed,
-  isRich,
-  type Block,
-  type Deck,
-  type LayoutNode,
-  type ShelfItem,
-  type Slide as SlideData,
-  type SlotNode,
-  type ThemeId,
-} from '../model/types'
+import type { LayoutId } from '../model/layouts'
+import { type Block, type Deck, type LayoutNode, type ShelfItem, type Slide as SlideData, type ThemeId } from '../model/types'
 import { Presenter } from '../present/Presenter'
 import { openPresenterView } from '../present/showLink'
 import { EditingContext, type Editing } from '../render/editing'
 import { Slide } from '../render/Slide'
 import type { DeckStore } from '../store/deckStore'
 import { readImageFile } from '../storage/pickImage'
-import { hasFormatting } from '../text/richDoc'
 import { clearFormatting } from '../text/RichEditor'
 import { redo, undo } from '../text/undo'
-import { ThemeContext, themes } from '../themes'
-import { CommandPalette, type CommandGroup } from './CommandPalette'
+import { ThemeContext } from '../themes'
+import { CommandPalette } from './CommandPalette'
 import type { Clip } from './clipboard'
-import { ContextMenu, menuPoint, type MenuItem, type Point } from './ContextMenu'
+import { ContextMenu, menuPoint, type Point } from './ContextMenu'
 import { DeckBar } from './DeckBar'
 import type { Drag } from './drag'
-import { altKey, isTyping, modKey } from './keys'
+import { isTyping } from './keys'
 import { LayoutPicker } from './LayoutPicker'
 import { Rail } from './Rail'
 import { SettingsPanel } from './SettingsPanel'
@@ -73,6 +61,7 @@ import { Shelf } from './Shelf'
 import { SplitSurface } from './SplitSurface'
 import type { SplitTarget } from './splitTargets'
 import { ThemeGallery } from './ThemeGallery'
+import { areaMenu, paletteGroups, shelfMenu, slideMenu, type MenuContext } from './menus'
 import { useEditorClipboard } from './useEditorClipboard'
 import { useNotice } from './useNotice'
 import './editor.css'
@@ -291,125 +280,13 @@ export function Editor({ deckId, deck, store, onHome, onExport }: Props) {
     notify: setNotice,
   })
 
-  const areaMenu = (slot: SlotNode): MenuItem[][] => {
-    const { block } = slot
-    const content: MenuItem[] = []
-    if (block && isRich(block))
-      content.push({ label: 'Clear formatting', disabled: !hasFormatting(block.content), onSelect: () => clearFormatting(slot.id) })
-    const splitHalf = (dir: 'row' | 'col') => () => focusArea(addArea((root, created) => splitArea(root, slot.id, dir, 0.5, created)))
-    const area: MenuItem[] = [
-      { label: 'Split into columns', onSelect: splitHalf('row') },
-      { label: 'Split into rows', onSelect: splitHalf('col') },
-    ]
-    if (block) {
-      area.push(
-        {
-          label: 'Swap with previous area',
-          shortcut: `${altKey}↑`,
-          disabled: !swapNeighbour(slide.root, slot.id, -1),
-          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, -1, setSelectedSlotId),
-        },
-        {
-          label: 'Swap with next area',
-          shortcut: `${altKey}↓`,
-          disabled: !swapNeighbour(slide.root, slot.id, 1),
-          onSelect: () => swapToNeighbour(update, slide.id, slide.root, slot.id, 1, setSelectedSlotId),
-        },
-      )
-      area.push({
-        label: 'Move to shelf',
-        onSelect: () => {
-          update((d) => moveToShelf(d, slide.id, slot.id))
-          setPanel({ open: true, tab: 'shelf' })
-        },
-      })
-      area.push({ label: 'Clear area', shortcut: 'Del', onSelect: () => editRoot((root) => setBlock(root, slot.id, null)) })
-    }
-    if (canBleed(block)) {
-      const bleeding = slot.edge === 'bleed'
-      area.push({
-        label: bleeding ? 'Keep within margins' : 'Extend to edges',
-        onSelect: () => editRoot((root) => setEdge(root, slot.id, bleeding ? 'inset' : 'bleed')),
-      })
-    }
-    area.push({
-      label: 'Remove area',
-      shortcut: block ? undefined : 'Del',
-      onSelect: () => {
-        editRoot((root) => removeArea(root, slot.id))
-        setSelectedSlotId(null)
-      },
-    })
-    return [content, clipboardItems(block ? { kind: 'block', block } : null, slot.id), area]
-  }
-
   const openSlideMenu = (e: MouseEvent, target: SlideData) => {
     e.preventDefault()
     selectSlide(target.id)
     setMenu({ ...menuPoint(e), kind: 'slide', slideId: target.id })
   }
 
-  const slideMenu = (target: SlideData): MenuItem[][] => {
-    const index = slides.findIndex((s) => s.id === target.id)
-    return [
-      clipboardItems({ kind: 'slide', slide: target }, null),
-      [
-        { label: 'New slide before', onSelect: () => insertSlideAt(index, blankLike(target)) },
-        { label: 'New slide after', onSelect: () => insertSlideAt(index + 1, blankLike(target)) },
-      ],
-      [
-        {
-          label: 'Move up',
-          shortcut: `${altKey}↑`,
-          disabled: index === 0,
-          onSelect: () => update((d) => moveSlide(d, target.id, index - 1)),
-        },
-        {
-          label: 'Move down',
-          shortcut: `${altKey}↓`,
-          disabled: index === slides.length - 1,
-          onSelect: () => update((d) => moveSlide(d, target.id, index + 1)),
-        },
-      ],
-      [
-        { label: 'Duplicate slide', onSelect: () => insertSlideAt(index + 1, duplicateOf(target)) },
-        {
-          label: target.hidden ? 'Show slide' : 'Hide slide',
-          onSelect: () => update((d) => setSlideFields(d, target.id, { hidden: !target.hidden })),
-        },
-      ],
-      [
-        {
-          label: 'Delete slide',
-          disabled: slides.length === 1,
-          onSelect: () => removeSlide(target),
-        },
-      ],
-    ]
-  }
-
   const discardShelved = (items: ShelfItem[]) => update((d) => items.reduce((next, item) => discardFromShelf(next, item.block.id), d))
-
-  const shelfMenu = (item: ShelfItem): MenuItem[][] => {
-    const selection = deck.shelf.filter((i) => shelfSelection.includes(i.block.id))
-    return [
-      [
-        {
-          label: 'Place',
-          onSelect: () => {
-            setPlacingId(item.block.id)
-            setSelectedSlotId(null)
-          },
-        },
-      ],
-      [{ label: 'Delete', shortcut: 'Del', onSelect: () => discardShelved(selection.length ? selection : [item]) }],
-    ]
-  }
-
-  const menuSlot = menu?.kind === 'area' ? findSlot(slide.root, menu.slotId) : undefined
-  const menuSlide = menu?.kind === 'slide' ? slides.find((s) => s.id === menu.slideId) : undefined
-  const menuShelfItem = menu?.kind === 'shelf' ? deck.shelf.find((item) => item.block.id === menu.blockId) : undefined
-  const menuGroups = menuSlot ? areaMenu(menuSlot) : menuSlide ? slideMenu(menuSlide) : menuShelfItem ? shelfMenu(menuShelfItem) : null
 
   const pickLayout = (layout: LayoutId) => {
     setSelectedSlotId(null)
@@ -419,45 +296,55 @@ export function Editor({ deckId, deck, store, onHome, onExport }: Props) {
 
   const pickTheme = (theme: ThemeId) => update((d) => setTheme(d, theme))
 
-  const paletteGroups = (): CommandGroup[] => {
-    const currentLayout = layoutOf(slide.root)
-    return [
-      ...(selectedSlot ? [{ name: 'Area', commands: areaMenu(selectedSlot).flat() }] : []),
-      { name: 'Slide', commands: slideMenu(slide).flat() },
-      {
-        name: 'Layout',
-        commands: layoutIds.filter((id) => id !== currentLayout).map((id) => ({ label: layoutNames[id], onSelect: () => pickLayout(id) })),
+  const menuContext = (): MenuContext => ({
+    deck,
+    slide,
+    selectedSlot,
+    shelfSelection,
+    splitting,
+    settingsOpen,
+    panel,
+    canUndo: store.undoManager.canUndo(),
+    canRedo: store.undoManager.canRedo(),
+    actions: {
+      update,
+      editRoot,
+      splitArea: (slotId, dir) => focusArea(addArea((root, created) => splitArea(root, slotId, dir, 0.5, created))),
+      swapArea: (slotId, step) => swapToNeighbour(update, slide.id, slide.root, slotId, step, setSelectedSlotId),
+      clearFormatting,
+      selectArea: setSelectedSlotId,
+      insertSlideAt,
+      removeSlide,
+      discardShelved,
+      place: (blockId) => {
+        setPlacingId(blockId)
+        setSelectedSlotId(null)
       },
-      {
-        name: 'Theme',
-        commands: themes.filter((t) => t.id !== deck.theme).map((t) => ({ label: t.name, onSelect: () => pickTheme(t.id) })),
-      },
-      {
-        name: 'View',
-        commands: [
-          { label: 'Present', onSelect: () => setPresenting({ fullscreen: true }) },
-          splitting
-            ? { label: 'Stop splitting', shortcut: 'Esc', onSelect: () => setSplitting(false) }
-            : { label: 'Split', shortcut: 'S', onSelect: () => setSplitting(true) },
-          { label: settingsOpen ? 'Hide settings' : 'Show settings', onSelect: () => setSettingsOpen(!settingsOpen) },
-          { label: 'Show shelf', disabled: panel.open && panel.tab === 'shelf', onSelect: () => setPanel({ open: true, tab: 'shelf' }) },
-          {
-            label: 'Show speaker notes',
-            disabled: panel.open && panel.tab === 'notes',
-            onSelect: () => setPanel({ open: true, tab: 'notes' }),
-          },
-          { label: 'Collapse panel', disabled: !panel.open, onSelect: () => setPanel({ ...panel, open: false }) },
-        ],
-      },
-      {
-        name: 'Edit',
-        commands: [
-          { label: 'Undo', shortcut: `${modKey}Z`, disabled: !store.undoManager.canUndo(), onSelect: () => undo(store.undoManager) },
-          { label: 'Redo', shortcut: `${modKey}Y`, disabled: !store.undoManager.canRedo(), onSelect: () => redo(store.undoManager) },
-        ],
-      },
-    ]
-  }
+      pickLayout,
+      pickTheme,
+      present: () => setPresenting({ fullscreen: true }),
+      setSplitting,
+      setSettingsOpen,
+      setPanel,
+      undo: () => undo(store.undoManager),
+      redo: () => redo(store.undoManager),
+      clipboardItems,
+    },
+  })
+  // Menus are built only while one is open.
+  const menuGroups = (() => {
+    if (!menu) return null
+    if (menu.kind === 'area') {
+      const slot = findSlot(slide.root, menu.slotId)
+      return slot ? areaMenu(slot, menuContext()) : null
+    }
+    if (menu.kind === 'slide') {
+      const target = slides.find((s) => s.id === menu.slideId)
+      return target ? slideMenu(target, menuContext()) : null
+    }
+    const item = deck.shelf.find((i) => i.block.id === menu.blockId)
+    return item ? shelfMenu(item, menuContext()) : null
+  })()
 
   const gallerySamples = slides.slice(0, 2)
 
@@ -591,7 +478,7 @@ export function Editor({ deckId, deck, store, onHome, onExport }: Props) {
         )}
       </div>
       {notice && <output className="notice">{notice}</output>}
-      {paletteOpen && <CommandPalette groups={paletteGroups()} onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && <CommandPalette groups={paletteGroups(menuContext())} onClose={() => setPaletteOpen(false)} />}
       {menu && menuGroups && <ContextMenu at={menu} groups={menuGroups} onClose={() => setMenu(null)} />}
       {presenting && (
         <ThemeContext value={deck.theme}>

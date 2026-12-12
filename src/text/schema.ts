@@ -29,6 +29,17 @@ const marks: Record<string, MarkSpec> = {
 /** Only links that work outside the page they came from, and never scripts. */
 export const linkAttrs = (href: string) => (/^(https?:|mailto:)/i.test(href) ? { href } : false)
 
+/**
+ * A typed address as a link: `example.com` gets https and `name@example.com` gets mailto. Null for anything a link
+ * can't safely point to, such as a script.
+ */
+export function linkFromTyped(typed: string): string | null {
+  const text = typed.trim()
+  if (/^[a-z][a-z\d+.-]*:/i.test(text)) return linkAttrs(text) ? text : null
+  if (/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(text)) return `mailto:${text}`
+  return /^[^\s/]+\.[^\s/]+/.test(text) ? `https://${text}` : null
+}
+
 const inlineNodes: Record<string, NodeSpec> = {
   text: { group: 'inline' },
   hard_break: { inline: true, group: 'inline', selectable: false, parseDOM: [{ tag: 'br' }], toDOM: () => ['br'] },

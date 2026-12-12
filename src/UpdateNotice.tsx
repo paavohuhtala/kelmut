@@ -15,7 +15,7 @@ export function UpdateNotice() {
   })
   if (!needRefresh) return null
   return (
-    <output className="update-notice">
+    <output className="notice">
       A new version of Kelmut is ready.
       <button type="button" className="button is-primary" onClick={() => void updateServiceWorker(true)}>
         Reload

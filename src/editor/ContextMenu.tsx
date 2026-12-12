@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 
 export type MenuItem = { label: string; onSelect: () => void; shortcut?: string; disabled?: boolean }
 export type Point = { x: number; y: number }
@@ -17,10 +17,12 @@ type Props = {
   /** Groups render in order with a line between them, so content actions and area actions stay apart. */
   groups: MenuItem[][]
   onClose: () => void
+  /** The button that opened the menu. Pressing it leaves the closing to its own click, so it can toggle the menu. */
+  anchor?: RefObject<HTMLElement | null>
 }
 
 /** A menu at a point, kept inside the window. Focus goes to its first item and returns to the opener on close. */
-export function ContextMenu({ at, groups, onClose }: Props) {
+export function ContextMenu({ at, groups, onClose, anchor }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState({ left: at.x, top: at.y })
   // Read before the menu takes focus. An effect would read the menu's own item when React runs it a second time.
@@ -45,7 +47,8 @@ export function ContextMenu({ at, groups, onClose }: Props) {
     items()[0]?.focus()
     const close = () => onCloseRef.current()
     const onPointer = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close()
+      const target = e.target as Node
+      if (!ref.current?.contains(target) && !anchor?.current?.contains(target)) close()
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Tab') {
@@ -73,7 +76,7 @@ export function ContextMenu({ at, groups, onClose }: Props) {
       if (opener?.isConnected && (!document.activeElement || document.activeElement === document.body))
         opener.focus({ preventScroll: true })
     }
-  }, [opener])
+  }, [opener, anchor])
 
   return (
     <div ref={ref} className="context-menu" role="menu" style={position}>

@@ -141,7 +141,7 @@ type Props = { deckId: string; deck: Deck; store: DeckStore; onHome: () => void;
 function Editor({ deckId, deck, store, onHome, onExport }: Props) {
   const { update } = store
   const { slides } = deck
-  const [currentId, setCurrentId] = useState(slides[0].id)
+  const [current, setCurrent] = useState({ id: slides[0].id, index: 0 })
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
   const [previewTheme, setPreviewTheme] = useState<ThemeId | null>(null)
   const [previewSlide, setPreviewSlide] = useState<SlideData | null>(null)
@@ -158,10 +158,15 @@ function Editor({ deckId, deck, store, onHome, onExport }: Props) {
   // Shelf content waiting for an area to be clicked.
   const [placingId, setPlacingId] = useState<string | null>(null)
   const [croppingSlotId, setCroppingSlotId] = useState<string | null>(null)
+  const [notice, setNotice] = useNotice()
   const placing = deck.shelf.find((item) => item.block.id === placingId) ?? null
 
-  // Undo or another copy of the deck can remove the current slide. The nearest one before it takes over.
-  const slide = slides.find((s) => s.id === currentId) ?? slides[0]
+  // Undo or another copy of the deck can remove the current slide. The one before where it was takes over, and stays
+  // current, so a redo that brings the slide back doesn't jump to it.
+  const found = slides.findIndex((s) => s.id === current.id)
+  const slideIndex = found >= 0 ? found : Math.max(0, Math.min(current.index - 1, slides.length - 1))
+  const slide = slides[slideIndex]
+  if (slide.id !== current.id || slideIndex !== current.index) setCurrent({ id: slide.id, index: slideIndex })
 
   useEffect(() => {
     document.title = deck.title || 'Untitled deck'
@@ -262,7 +267,13 @@ function Editor({ deckId, deck, store, onHome, onExport }: Props) {
   )
 
   const selectSlide = (slideId: string) => {
-    setCurrentId(slideId)
+    setCurrent({
+      id: slideId,
+      index: Math.max(
+        0,
+        slides.findIndex((s) => s.id === slideId),
+      ),
+    })
     setSelectedSlotId(null)
   }
 
@@ -358,9 +369,18 @@ function Editor({ deckId, deck, store, onHome, onExport }: Props) {
           {
             label: 'Cut',
             shortcut: `${modKey}X`,
-            onSelect: () => void writeClipboard(clip).then(() => removeCut(clip, slotId)),
+            onSelect: () =>
+              void writeClipboard(clip).then(
+                () => removeCut(clip, slotId),
+                () => setNotice(`Couldn't cut. Allow clipboard access for this site, or press ${modKey}X.`),
+              ),
           },
-          { label: 'Copy', shortcut: `${modKey}C`, onSelect: () => void writeClipboard(clip) },
+          {
+            label: 'Copy',
+            shortcut: `${modKey}C`,
+            onSelect: () =>
+              void writeClipboard(clip).catch(() => setNotice(`Couldn't copy. Allow clipboard access for this site, or press ${modKey}C.`)),
+          },
         ]
       : []),
     { label: 'Paste', shortcut: `${modKey}V`, onSelect: () => void pasteFromClipboard() },
@@ -679,6 +699,7 @@ function Editor({ deckId, deck, store, onHome, onExport }: Props) {
           />
         )}
       </div>
+      {notice && <output className="notice">{notice}</output>}
       {paletteOpen && <CommandPalette groups={paletteGroups()} onClose={() => setPaletteOpen(false)} />}
       {menu && menuGroups && <ContextMenu at={menu} groups={menuGroups} onClose={() => setMenu(null)} />}
       {presenting && (
@@ -697,6 +718,19 @@ function Editor({ deckId, deck, store, onHome, onExport }: Props) {
       )}
     </ThemeContext>
   )
+}
+
+const NOTICE_MS = 6000
+
+/** A message that clears itself after a few seconds. */
+function useNotice() {
+  const [notice, setNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
+  return [notice, setNotice] as const
 }
 
 function SpeakerNotes({ slide, onCommit }: { slide: SlideData; onCommit: (notes: string) => void }) {

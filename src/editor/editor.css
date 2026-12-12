@@ -480,6 +480,19 @@
   background: var(--ui-accent-soft);
   color: var(--ui-accent);
 }
+.format-bar form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.format-bar input[aria-invalid='true'] {
+  outline: 2px solid var(--ui-danger);
+}
+.format-bar-error {
+  padding-right: 8px;
+  color: var(--ui-danger);
+  white-space: nowrap;
+}
 .format-bar input {
   width: 240px;
   height: 28px;

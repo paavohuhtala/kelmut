@@ -1,5 +1,5 @@
 import { ArrowLeft, ChevronDown, Download, Play } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ContextMenu, type Point } from './ContextMenu'
 
 type Props = {
@@ -14,6 +14,7 @@ type Props = {
 
 export function DeckBar({ onHome, title, onTitle, theme, onExport, onPresent, onPresenterView }: Props) {
   const [menu, setMenu] = useState<Point | null>(null)
+  const more = useRef<HTMLButtonElement>(null)
   return (
     <header className="deck-bar">
       <button type="button" className="icon-button" aria-label="Decks" title="Decks" onClick={onHome}>
@@ -32,6 +33,7 @@ export function DeckBar({ onHome, title, onTitle, theme, onExport, onPresent, on
             Present
           </button>
           <button
+            ref={more}
             type="button"
             className="button is-primary"
             aria-label="More ways to present"
@@ -58,6 +60,7 @@ export function DeckBar({ onHome, title, onTitle, theme, onExport, onPresent, on
             ],
           ]}
           onClose={() => setMenu(null)}
+          anchor={more}
         />
       )}
     </header>

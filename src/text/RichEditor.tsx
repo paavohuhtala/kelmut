@@ -12,7 +12,7 @@ import type { UndoManager, XmlFragment } from 'yjs'
 import { listBindings, mergeAdjacentLists } from './listCommands'
 import { pastePlugin } from './paste'
 import type { RichKind } from './richDoc'
-import { schemaFor } from './schema'
+import { linkFromTyped, schemaFor } from './schema'
 import { redo, undo, undoSelection } from './undo'
 
 const CLEAR_FORMATTING = 'kelmut-clear-formatting'
@@ -251,6 +251,7 @@ function LinkField({ view, onDone }: { view: EditorView; onDone: () => void }) {
   const { schema } = view.state
   const [range] = useState(() => ({ from: view.state.selection.from, to: view.state.selection.to }))
   const [href, setHref] = useState(() => String(schema.marks.link.isInSet(view.state.doc.resolve(range.from).marks())?.attrs.href ?? ''))
+  const [invalid, setInvalid] = useState(false)
 
   const finish = (next: string | null) => {
     onDone()
@@ -266,7 +267,9 @@ function LinkField({ view, onDone }: { view: EditorView; onDone: () => void }) {
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        finish(href)
+        const link = href.trim() ? linkFromTyped(href) : ''
+        if (link === null) setInvalid(true)
+        else finish(link)
       }}
     >
       <input
@@ -275,13 +278,18 @@ function LinkField({ view, onDone }: { view: EditorView; onDone: () => void }) {
         aria-label="Link address"
         placeholder="Paste a link"
         value={href}
-        onChange={(e) => setHref(e.target.value)}
+        aria-invalid={invalid}
+        onChange={(e) => {
+          setHref(e.target.value)
+          setInvalid(false)
+        }}
         onKeyDown={(e) => {
           e.stopPropagation()
           if (e.key === 'Escape') finish(null)
         }}
         onBlur={onDone}
       />
+      {invalid && <span className="format-bar-error">Use a web or email address</span>}
     </form>
   )
 }

@@ -70,7 +70,12 @@ test('formats selected text from the keyboard and the format bar', async ({ page
 test('links selected text', async ({ page }) => {
   await canvas(page).getByText('Field report, autumn season').dblclick()
   await page.keyboard.press('Control+k')
-  await page.getByRole('textbox', { name: 'Link address' }).fill('https://example.com')
+  const address = page.getByRole('textbox', { name: 'Link address' })
+  await address.fill('javascript:alert(1)')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Use a web or email address')).toBeVisible()
+  await expect(canvas(page).locator('a')).toHaveCount(0)
+  await address.fill('example.com')
   await page.keyboard.press('Enter')
   await expect(canvas(page).locator('a[href="https://example.com"]')).toHaveCount(1)
 })

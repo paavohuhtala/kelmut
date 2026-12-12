@@ -72,3 +72,20 @@ test('adds a slide like the last one', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Slide 9' })).toHaveAttribute('aria-current', 'true')
   await expect(page.locator('.canvas .slot.is-empty')).toHaveCount(3)
 })
+
+test('undoing a new slide goes back to the slide before it', async ({ page }) => {
+  await page.getByRole('button', { name: 'New slide' }).click()
+  await expect(page.locator('.thumb')).toHaveCount(9)
+  await page.locator('.canvas').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.thumb')).toHaveCount(8)
+  await expect(page.getByRole('button', { name: 'Slide 8', exact: true })).toHaveAttribute('aria-current', 'true')
+})
+
+test('the arrow on Present opens and closes its menu', async ({ page }) => {
+  const more = page.getByRole('button', { name: 'More ways to present' })
+  await more.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await more.click()
+  await expect(page.getByRole('menu')).toBeHidden()
+})

@@ -106,7 +106,8 @@ textarea {
   animation-duration: 200ms;
 }
 
-.update-notice {
+/* A short message floating over the corner of the window. */
+.notice {
   position: fixed;
   left: 16px;
   bottom: 16px;

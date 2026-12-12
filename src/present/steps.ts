@@ -1,5 +1,6 @@
 import { slotsInOrder } from '../model/tree'
-import type { Slide } from '../model/types'
+import { blockKindLabel, isRich, type Block, type BlockKind, type Slide } from '../model/types'
+import { plainText } from '../text/richDoc'
 
 /** A place in a presentation: a slide, and how many of its held-back elements have been revealed. */
 export type Position = { index: number; step: number }
@@ -41,4 +42,27 @@ export function toLast(slides: Slide[], at: Position): Move | null {
   const index = slides.length - 1
   const step = revealsOf(slides[index]).length
   return at.index === index && at.step === step ? null : { to: { index, step }, kind: 'slide', direction: 'back' }
+}
+
+/** What the next press does, for the presenter. `left` counts the reveals before the next slide, this one included. */
+export type UpNext = { kind: 'reveal'; block: BlockKind; label: string; left: number } | { kind: 'slide'; slide: Slide } | { kind: 'end' }
+
+export function upNext(slides: Slide[], at: Position): UpNext {
+  const reveals = revealsOf(slides[at.index])
+  const block = reveals[at.step]?.block
+  if (block) return { kind: 'reveal', block: block.kind, label: revealLabel(block), left: reveals.length - at.step }
+  const next = slides[at.index + 1]
+  return next ? { kind: 'slide', slide: next } : { kind: 'end' }
+}
+
+const firstLine = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .find(Boolean) ?? ''
+
+/** A short name for a revealed element: its first line of text, or an image's alt text. */
+export function revealLabel(block: Block): string {
+  const text = isRich(block) ? plainText(block.content) : block.kind === 'code' ? block.code : block.alt
+  return firstLine(text) || blockKindLabel[block.kind]
 }

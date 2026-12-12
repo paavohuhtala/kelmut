@@ -40,7 +40,51 @@
 .presenter-view-slide {
   width: min(100cqw, calc(100cqh * 16 / 9));
 }
+.presenter-view-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+}
+/* A fixed height, whatever comes next, so the notes above never move. */
+.presenter-view-next {
+  flex: none;
+  height: 236px;
+}
+.presenter-view-next h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+.presenter-view-next-slide {
+  width: min(100%, 360px);
+}
+.presenter-view-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.presenter-view-reveal-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.presenter-view-reveal-label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.presenter-view-reveal-label > svg {
+  flex: none;
+  color: var(--ui-muted);
+}
 .presenter-view-notes {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   font-size: 20px;
   line-height: 1.5;

@@ -2,12 +2,25 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { blankDeck } from '../model/ops'
 import type { Deck } from '../model/types'
+import { kindIcon } from '../render/AddContent'
 import { Slide } from '../render/Slide'
 import type { DeckEntry } from '../storage/decks'
 import { useDeckStore } from '../store/useDeckStore'
 import { ThemeContext } from '../themes'
 import { showLink, type ShowMessage } from './showLink'
-import { back, forward, presentedSlides, revealsOf, startPosition, toFirst, toLast, type Move, type Position } from './steps'
+import {
+  back,
+  forward,
+  presentedSlides,
+  revealsOf,
+  startPosition,
+  toFirst,
+  toLast,
+  upNext,
+  type Move,
+  type Position,
+  type UpNext,
+} from './steps'
 import './present.css'
 
 export function PresenterViewRoute({ entry, startSlideId }: { entry: DeckEntry; startSlideId: string }) {
@@ -107,9 +120,35 @@ function PresenterView({ deckId, deck, startSlideId }: { deckId: string; deck: D
           <Slide slide={slide} mode="present" motion={{ held, moving: noMoving }} />
         </div>
       </div>
-      <section className="presenter-view-notes" aria-label="Speaker notes">
-        {slide.notes?.trim() ? slide.notes : <p className="presenter-view-empty">No notes for this slide</p>}
-      </section>
+      <div className="presenter-view-side">
+        <section className="presenter-view-notes" aria-label="Speaker notes">
+          {slide.notes?.trim() ? slide.notes : <p className="presenter-view-empty">No notes for this slide</p>}
+        </section>
+        <section className="presenter-view-next" aria-labelledby="presenter-view-next">
+          <h2 id="presenter-view-next">Next</h2>
+          <NextUp next={upNext(slides, { index, step: at.step })} />
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function NextUp({ next }: { next: UpNext }) {
+  if (next.kind === 'end') return <p className="presenter-view-empty">End of presentation</p>
+  if (next.kind === 'slide')
+    return (
+      <div className="presenter-view-next-slide">
+        <Slide slide={next.slide} mode="thumbnail" />
+      </div>
+    )
+  const Icon = kindIcon[next.block]
+  return (
+    <div className="presenter-view-reveal">
+      <p className="presenter-view-reveal-label">
+        <Icon size={18} strokeWidth={1.75} aria-hidden />
+        <span>{next.label}</span>
+      </p>
+      <p className="presenter-view-empty">{next.left} until next slide</p>
     </div>
   )
 }

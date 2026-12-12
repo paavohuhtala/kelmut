@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { headingBlock, textBlock } from '../model/blocks'
+import { codeBlock, headingBlock, imageBlock, textBlock } from '../model/blocks'
 import { slideFromLayout } from '../model/ops'
 import type { Slide } from '../model/types'
-import { back, forward, presentedSlides, startPosition, toFirst, toLast } from './steps'
+import { back, forward, presentedSlides, revealLabel, startPosition, toFirst, toLast, upNext } from './steps'
 
 const plain = () => slideFromLayout('title', [headingBlock('Plain')])
 const withReveals = () =>
@@ -47,5 +47,27 @@ describe('hidden slides', () => {
   it('start the presentation at the next shown slide', () => {
     expect(startPosition([a, b, c], shown, b.id)).toEqual({ index: 1, step: 0 })
     expect(startPosition([a, b, c], shown, a.id)).toEqual({ index: 0, step: 0 })
+  })
+})
+
+describe('what the next press does', () => {
+  const slides = [withReveals(), plain()]
+
+  it('names the next reveal and counts the reveals left on the slide', () => {
+    expect(upNext(slides, { index: 0, step: 0 })).toEqual({ kind: 'reveal', block: 'text', label: 'a', left: 2 })
+    expect(upNext(slides, { index: 0, step: 1 })).toEqual({ kind: 'reveal', block: 'text', label: 'b', left: 1 })
+  })
+
+  it('moves to the next slide once everything is revealed, and ends after the last', () => {
+    expect(upNext(slides, { index: 0, step: 2 })).toEqual({ kind: 'slide', slide: slides[1] })
+    expect(upNext(slides, { index: 1, step: 0 })).toEqual({ kind: 'end' })
+  })
+
+  it('labels a reveal with its first line, alt text, or kind', () => {
+    expect(revealLabel(textBlock('\n- Rebuild the landing steps\n- Open the tower'))).toBe('Rebuild the landing steps')
+    expect(revealLabel(codeBlock('\nconst light = on'))).toBe('const light = on')
+    expect(revealLabel(imageBlock('x.png', 'Coastline'))).toBe('Coastline')
+    expect(revealLabel(imageBlock('x.png', ''))).toBe('Image')
+    expect(revealLabel(textBlock(''))).toBe('Text')
   })
 })

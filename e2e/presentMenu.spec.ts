@@ -70,3 +70,14 @@ test('presents without full screen', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.locator('.presenter')).toBeHidden()
 })
+
+test('shows what the next press does', async ({ page }) => {
+  const view = await openFromMenu(page, 'Open presenter view')
+  const next = view.getByRole('region', { name: 'Next' })
+  await expect(next.getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
+  await view.keyboard.press('End')
+  await expect(next).toContainText('End of presentation')
+  await view.keyboard.press('ArrowLeft')
+  await expect(next).toContainText('Rebuild the landing steps')
+  await expect(next).toContainText('1 until next slide')
+})

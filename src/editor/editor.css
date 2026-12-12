@@ -751,12 +751,22 @@ div.field > .field-label {
 }
 
 /* Dragging content */
-.drag-handle {
+.area-corner {
   position: absolute;
   z-index: 3;
   top: 6px;
-  left: 6px;
-  display: none;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+  pointer-events: none;
+}
+.area-corner > * {
+  pointer-events: auto;
+}
+/* Hidden rather than removed, so markers beside it keep their place when it shows. */
+.drag-handle {
+  display: grid;
+  visibility: hidden;
   place-items: center;
   width: 22px;
   height: 22px;
@@ -766,12 +776,14 @@ div.field > .field-label {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
   cursor: grab;
 }
-[data-mode='edit'] .slot.is-editable:hover > .drag-handle,
-[data-mode='edit'] .slot.is-selected > .drag-handle {
-  display: grid;
+[data-mode='edit'] .slot.is-editable:hover > .area-corner > .drag-handle,
+[data-mode='edit'] .slot.is-selected > .area-corner > .drag-handle {
+  visibility: visible;
 }
+/* While typing, the handle would only cover text. */
+[data-mode='edit'] .slot:has([contenteditable]:focus, textarea:focus, input:focus) > .area-corner > .drag-handle,
 .canvas-slide.is-splitting .drag-handle {
-  display: none;
+  visibility: hidden;
 }
 [data-mode='edit'] .slot.is-drag-source {
   opacity: 0.4;

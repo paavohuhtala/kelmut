@@ -125,3 +125,17 @@ test('deletes a shelved item without moving the slide', async ({ page }) => {
   await expect(shelf(page).locator('.shelf-item')).toHaveCount(0)
   expect(await slideTop()).toBe(withItem)
 })
+
+test('the drag handle sits in the top-right corner, and hides while typing', async ({ page }) => {
+  await page.getByRole('button', { name: 'Slide 2', exact: true }).click()
+  const area = areas(page).nth(1)
+  const handle = area.locator('.drag-handle')
+  await area.hover()
+  await expect(handle).toBeVisible()
+  const [box, handleBox] = await Promise.all([area.boundingBox(), handle.boundingBox()])
+  expect(handleBox && box && box.x + box.width - (handleBox.x + handleBox.width)).toBeLessThan(10)
+  await area.getByText('Small craft still navigate by it after dark').click()
+  await expect(handle).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(handle).toBeVisible()
+})

@@ -225,24 +225,27 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       }}
     >
       {content ?? <AddContent slot={slot} />}
+      {/* The area's own controls and markers share its top-right corner, away from where its text starts. */}
       {block && !cropping && (
-        <span
-          className="drag-handle"
-          draggable
-          title="Drag to another area or to the shelf"
-          onMouseDown={(e) => e.stopPropagation()}
-          onDragStart={(e) => {
-            const area = e.currentTarget.parentElement
-            if (!area) return
-            const rect = area.getBoundingClientRect()
-            e.dataTransfer.setData(DRAG_TYPE, slot.id)
-            e.dataTransfer.effectAllowed = 'move'
-            e.dataTransfer.setDragImage(area, e.clientX - rect.left, e.clientY - rect.top)
-            startAreaDrag(slot.id)
-          }}
-          onDragEnd={endDrag}
-        >
-          <GripVertical size={14} aria-hidden />
+        <span className="area-corner">
+          <span
+            className="drag-handle"
+            draggable
+            title="Drag to another area or to the shelf"
+            onMouseDown={(e) => e.stopPropagation()}
+            onDragStart={(e) => {
+              const area = e.currentTarget.closest<HTMLElement>('.slot')
+              if (!area) return
+              const rect = area.getBoundingClientRect()
+              e.dataTransfer.setData(DRAG_TYPE, slot.id)
+              e.dataTransfer.effectAllowed = 'move'
+              e.dataTransfer.setDragImage(area, e.clientX - rect.left, e.clientY - rect.top)
+              startAreaDrag(slot.id)
+            }}
+            onDragEnd={endDrag}
+          >
+            <GripVertical size={14} aria-hidden />
+          </span>
         </span>
       )}
     </div>

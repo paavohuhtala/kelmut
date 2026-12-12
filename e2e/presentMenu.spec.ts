@@ -55,9 +55,14 @@ test('opens the presenter view on its own', async ({ page }) => {
   await expect(view.getByText('Slide 2 of 8')).toBeVisible()
   await view.getByRole('button', { name: 'Next' }).click()
   await expect(view.getByText('Slide 3 of 8')).toBeVisible()
-  const closing = view.waitForEvent('close')
-  await view.getByRole('button', { name: 'End' }).click()
-  await closing
+  // As with Escape, the window can close before the click finishes reporting.
+  await Promise.all([
+    view.waitForEvent('close'),
+    view
+      .getByRole('button', { name: 'End' })
+      .click()
+      .catch(() => {}),
+  ])
 })
 
 test('presents without full screen', async ({ page }) => {
@@ -194,4 +199,16 @@ test('clicker keys keep working after clicking a button in the presenter view', 
   await expect(view.getByText('Slide 2 of 8')).toBeVisible()
   await view.keyboard.press('PageDown')
   await expect(view.getByText('Slide 3 of 8')).toBeVisible()
+})
+
+test('the presenter view follows edits made in the editor during the talk', async ({ page }) => {
+  const view = await openFromMenu(page, 'Open presenter view')
+  await page.getByRole('textbox', { name: 'Speaker notes' }).fill('Thank the volunteers and the harbour master')
+  await page.getByRole('textbox', { name: 'Speaker notes' }).blur()
+  await expect(view.getByRole('region', { name: 'Speaker notes' })).toHaveText('Thank the volunteers and the harbour master')
+
+  await page.getByRole('button', { name: 'Slide 1', exact: true }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete slide' }).click()
+  await expect(view.getByText('Slide 1 of 7')).toBeVisible()
+  await expect(view.getByText('No notes for this slide')).toBeVisible()
 })

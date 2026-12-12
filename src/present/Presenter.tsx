@@ -6,7 +6,7 @@ import { enteringWith, playEntrances, prefersReducedMotion } from '../render/mot
 import { Slide, type Motion } from '../render/Slide'
 import { showLink, type ShowMessage } from './showLink'
 import { perform, readShowKey } from './controls'
-import { back, forward, resolvePosition, revealsOf, startPosition, type Blank, type Move, type Plan, type Position } from './steps'
+import { back, forward, placeOf, resolvePlace, revealsOf, startPosition, type Blank, type Move, type Place, type Plan } from './steps'
 import './present.css'
 
 type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
@@ -14,7 +14,7 @@ type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSl
 const noMoving: ReadonlyMap<string, string> = new Map()
 
 export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: Props) {
-  const [at, setAt] = useState<Position>(() => startPosition(slides, startSlideId))
+  const [at, setAt] = useState<Place>(() => placeOf(slides, startPosition(slides, startSlideId)))
   const typed = useRef('')
   const [blank, setBlank] = useState<Blank>(null)
   const [lastMove, setLastMove] = useState<Move['kind'] | 'start' | 'back'>('start')
@@ -22,7 +22,7 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
   const root = useRef<HTMLDivElement>(null)
   const link = useRef<ReturnType<typeof showLink>>(null)
 
-  const here = resolvePosition(slides, at)
+  const here = resolvePlace(slides, at)
   const slide = slides[here.index]
   const reveals = revealsOf(slide)
   const transitioning = useRef<ViewTransition>(null)
@@ -30,7 +30,7 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
   const move = (plan: Plan) => {
     const next = plan(slides, here)
     if (!next) return
-    link.current?.send({ type: 'move', move: next })
+    link.current?.send({ type: 'move', move: next, to: placeOf(slides, next.to) })
     play(next)
   }
 
@@ -38,7 +38,7 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     if (!slides[next.to.index] || (next.to.index === here.index && next.to.step === here.step)) return
     const apply = () =>
       flushSync(() => {
-        setAt(next.to)
+        setAt(placeOf(slides, next.to))
         setLastMove(next.direction === 'back' ? 'back' : next.kind)
       })
     const stage = root.current?.querySelector<HTMLElement>('.slide')
@@ -104,9 +104,9 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     if (read.handled) e.preventDefault()
     if (read.action) perform(read.action, controls)
   })
-  const announce = (answer: boolean) => link.current?.send({ type: 'at', at: here, blank, answer })
+  const announce = (answer: boolean) => link.current?.send({ type: 'at', at: placeOf(slides, here), blank, answer })
   const onShowMessage = useEffectEvent((message: ShowMessage) => {
-    if (message.type === 'move') play(message.move)
+    if (message.type === 'move') play({ ...message.move, to: resolvePlace(slides, message.to) })
     else if (message.type === 'where') announce(true)
     else if (message.type === 'blank') setBlank(message.blank)
     else if (message.type === 'end') exit({ tellPresenterView: false })

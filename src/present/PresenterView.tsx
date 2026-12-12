@@ -13,14 +13,15 @@ import {
   back,
   forward,
   jumpTo,
-  resolvePosition,
+  placeOf,
+  resolvePlace,
   revealsOf,
   shownLeft,
   startPosition,
   upNext,
   type Blank,
   type Plan,
-  type Position,
+  type Place,
   type UpNext,
 } from './steps'
 import {
@@ -61,12 +62,12 @@ type Props = { deckId: string; deck: Deck; startSlideId: string; onTarget: (minu
 function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
   const [timer, setTimer] = useState<Timer>(stoppedTimer)
   const { slides } = deck
-  const [at, setAt] = useState<Position>(() => startPosition(slides, startSlideId))
+  const [at, setAt] = useState<Place>(() => placeOf(slides, startPosition(slides, startSlideId)))
   const [choosing, setChoosing] = useState(false)
   const [typed, setTyped] = useState('')
   const [blank, setBlank] = useState<Blank>(null)
   const link = useRef<ReturnType<typeof showLink>>(null)
-  const here = resolvePosition(slides, at)
+  const here = resolvePlace(slides, at)
   const { index } = here
   const slide = slides[index]
 
@@ -78,8 +79,8 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
     const next = plan(slides, here)
     if (!next) return
     acted()
-    link.current?.send({ type: 'move', move: next })
-    setAt(next.to)
+    link.current?.send({ type: 'move', move: next, to: placeOf(slides, next.to) })
+    setAt(placeOf(slides, next.to))
     setTimer((t) => startOnMove(t, Date.now()))
   }
   const end = () => {
@@ -108,7 +109,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
   })
   const onShowMessage = useEffectEvent((message: ShowMessage) => {
     if (message.type === 'move') {
-      setAt(message.move.to)
+      setAt(message.to)
       setTimer((t) => startOnMove(t, Date.now()))
     } else if (message.type === 'at') {
       if (!message.answer || !actedSinceAsking.current) {

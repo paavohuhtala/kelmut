@@ -88,3 +88,15 @@ test('the arrow on Present opens and closes its menu', async ({ page }) => {
   await more.click()
   await expect(page.getByRole('menu')).toBeHidden()
 })
+
+test('a second tab on the same deck sees edits as they happen', async ({ page, context }) => {
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await expect(other.locator('.thumb')).toHaveCount(8)
+  const title = page.getByRole('textbox', { name: 'Deck title' })
+  await title.fill('Harbour survey')
+  await title.press('Enter')
+  await expect(other.getByRole('textbox', { name: 'Deck title' })).toHaveValue('Harbour survey')
+  await other.getByRole('button', { name: 'New slide' }).click()
+  await expect(page.locator('.thumb')).toHaveCount(9)
+})

@@ -15,7 +15,7 @@ import {
 import { blocksIn } from '../model/tree'
 import type { Deck } from '../model/types'
 import { richFromPlain } from '../text/richDoc'
-import { DeckStore } from './deckStore'
+import { DeckStore, longestInOrder } from './deckStore'
 
 function deck(): Deck {
   return {
@@ -150,6 +150,21 @@ describe('DeckStore', () => {
     expect(current(store).slides[0]).toEqual(last)
     store.undoManager.undo()
     expect(current(store).slides).toEqual(before)
+  })
+
+  it('finds the longest run already in order', () => {
+    expect([...longestInOrder([2, 0, 1, 3])].toSorted()).toEqual([1, 2, 3])
+    expect(longestInOrder([]).size).toBe(0)
+  })
+
+  it('moves a slide without writing the slides it passes', () => {
+    const store = storeWith()
+    const slides = store.doc.getArray<Y.Map<unknown>>('slides')
+    const [first, ...rest] = slides.toArray()
+    const ids = [...rest, first].map((m) => m.get('id'))
+    store.update((d) => moveSlide(d, d.slides[0].id, d.slides.length - 1))
+    rest.forEach((map, i) => expect(slides.get(i)).toBe(map))
+    expect(slides.toArray().map((m) => m.get('id'))).toEqual(ids)
   })
 
   it('reads text edits made directly in a fragment', () => {

@@ -2,7 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { codeBlock, headingBlock, imageBlock, textBlock } from '../model/blocks'
 import { slideFromLayout } from '../model/ops'
 import type { Slide } from '../model/types'
-import { back, blankFor, forward, jumpTo, revealLabel, shownLeft, startPosition, toFirst, toLast, typeSlideNumber, upNext } from './steps'
+import {
+  back,
+  blankFor,
+  forward,
+  jumpTo,
+  placeOf,
+  resolvePlace,
+  revealLabel,
+  shownLeft,
+  startPosition,
+  toFirst,
+  toLast,
+  typeSlideNumber,
+  upNext,
+} from './steps'
 
 const plain = () => slideFromLayout('title', [headingBlock('Plain')])
 const withReveals = () =>
@@ -117,5 +131,25 @@ describe('blanking the audience screen', () => {
     expect(blankFor('black', 'B')).toBeNull()
     expect(blankFor('black', 'w')).toBe('white')
     expect(blankFor(null, 'x')).toBeUndefined()
+  })
+})
+
+describe('places that hold while slides change', () => {
+  const [a, b, c] = [plain(), withReveals(), plain()]
+
+  it('follows a slide that moved', () => {
+    const place = placeOf([a, b, c], { index: 1, step: 2 })
+    expect(resolvePlace([b, a, c], place)).toEqual({ index: 0, step: 2 })
+  })
+
+  it("gives way to the slide that took a removed one's place", () => {
+    const place = placeOf([a, b, c], { index: 1, step: 2 })
+    expect(resolvePlace([a, c], place)).toEqual({ index: 1, step: 0 })
+    expect(resolvePlace([a], place)).toEqual({ index: 0, step: 0 })
+  })
+
+  it('keeps steps within the reveals a slide still has', () => {
+    const place = placeOf([a, b, c], { index: 1, step: 2 })
+    expect(resolvePlace([a, { ...plain(), id: b.id }], place)).toEqual({ index: 1, step: 0 })
   })
 })

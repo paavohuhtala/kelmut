@@ -14,10 +14,20 @@ export type Move = { to: Position; kind: 'reveal' | 'hide' | 'slide'; direction:
 /** Works out a move from a place in the slides, or null when there is nowhere to go. */
 export type Plan = (slides: Slide[], at: Position) => Move | null
 
-/** Keeps a position inside the slides, which can change under a running presentation. */
-export function resolvePosition(slides: Slide[], at: Position): Position {
-  const index = Math.max(0, Math.min(at.index, slides.length - 1))
-  return { index, step: Math.max(0, Math.min(at.step, revealsOf(slides[index]).length)) }
+/**
+ * A position that holds while slides are added, moved or removed under a running presentation, and that both windows
+ * read the same way. `index` is where the slide was, for when it is gone.
+ */
+export type Place = Position & { slideId: string }
+
+export const placeOf = (slides: Slide[], at: Position): Place => ({ ...at, slideId: slides[at.index]?.id ?? '' })
+
+/** Where a place is in the slides now. A removed slide gives way to the one that took its place. */
+export function resolvePlace(slides: Slide[], place: Place): Position {
+  const found = slides.findIndex((s) => s.id === place.slideId)
+  const index = found >= 0 ? found : Math.max(0, Math.min(place.index, slides.length - 1))
+  const step = found >= 0 ? Math.max(0, Math.min(place.step, revealsOf(slides[index]).length)) : 0
+  return { index, step }
 }
 
 export const revealsOf = (slide: Slide) => slotsInOrder(slide.root).filter((s) => s.block?.reveal)

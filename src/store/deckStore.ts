@@ -221,13 +221,14 @@ export class DeckStore {
   private writeSlides(slides: Slide[]) {
     const wanted = new Set(slides.map((s) => s.id))
     for (let i = this.slides.length - 1; i >= 0; i--) if (!wanted.has(this.slides.get(i).get('id') as string)) this.slides.delete(i)
+    // The slides already in order stay put. Only the others are written again, as new maps at their new index, so a move
+    // leaves concurrent edits to the slides it passes alone.
+    const order = new Map(slides.map((s, i) => [s.id, i]))
+    const stay = longestInOrder(this.slides.map((m) => order.get(m.get('id') as string) ?? -1))
+    for (let i = this.slides.length - 1; i >= 0; i--) if (!stay.has(i)) this.slides.delete(i)
     slides.forEach((slide, i) => {
-      const existing = i < this.slides.length ? this.slides.get(i) : undefined
-      let map = existing?.get('id') === slide.id ? existing : undefined
-      if (!map) {
-        // A moved slide is written as a new map at its new index, with the same fields and block references.
-        const at = this.slides.toArray().findIndex((m) => m.get('id') === slide.id)
-        if (at >= 0) this.slides.delete(at)
+      let map = i < this.slides.length ? this.slides.get(i) : undefined
+      if (map?.get('id') !== slide.id) {
         map = new Y.Map()
         this.slides.insert(i, [map])
         map.set('id', slide.id)
@@ -246,6 +247,27 @@ export class DeckStore {
       }
     })
   }
+}
+
+/** The indexes of the longest run of values that are already in increasing order. */
+export function longestInOrder(values: number[]): Set<number> {
+  // Patience sorting: `tails[k]` ends the best increasing run of length k + 1 found so far.
+  const tails: number[] = []
+  const previous: number[] = []
+  values.forEach((value, i) => {
+    let low = 0
+    let high = tails.length
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if (values[tails[mid]] < value) low = mid + 1
+      else high = mid
+    }
+    previous[i] = low > 0 ? tails[low - 1] : -1
+    tails[low] = i
+  })
+  const kept = new Set<number>()
+  for (let i = tails.at(-1) ?? -1; i >= 0; i = previous[i]) kept.add(i)
+  return kept
 }
 
 const sameItems = <T>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i])

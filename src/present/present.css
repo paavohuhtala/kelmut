@@ -67,16 +67,29 @@
 
 /* A moving image is two nested groups: its crop frame, which moves and clips, and its whole picture inside, which
    moves from the old crop to the new one. A named element is captured whole, without its ancestors' clipping, so the
-   picture never has to spill past its crop on the slide itself. */
-.presenter .slot.is-morphing.k-image .b-image-frame {
-  view-transition-group: contain;
-}
-.presenter .slot.is-morphing.k-image .b-image-frame img {
-  view-transition-name: var(--morph-picture);
-  view-transition-class: morph-picture;
+   picture never has to spill past its crop on the slide itself. A browser without nested groups would move the whole
+   picture unclipped, so there the crop frame crossfades from one crop to the other instead. */
+@supports (view-transition-group: contain) {
+  .presenter .slot.is-morphing.k-image .b-image-frame {
+    view-transition-group: contain;
+  }
+  .presenter .slot.is-morphing.k-image .b-image-frame img {
+    view-transition-name: var(--morph-picture);
+    view-transition-class: morph-picture;
+  }
 }
 ::view-transition-group(*.morph-image) {
   overflow: clip;
+}
+/* Without nested groups the crop frame's snapshots crossfade, and each keeps its own proportions by default, so one
+   from a wide frame overflows a tall one. Filling the moving frame keeps them inside it. */
+@supports not (view-transition-group: contain) {
+  ::view-transition-old(*.morph-image),
+  ::view-transition-new(*.morph-image) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 /* Both snapshots are the same picture, so there is nothing to crossfade. magicTransition.ts hides the smaller one. */
 ::view-transition-old(*.morph-picture),

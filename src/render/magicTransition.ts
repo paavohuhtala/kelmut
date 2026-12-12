@@ -28,7 +28,8 @@ export function matchedBlocks(from: Slide, to: Slide) {
 export function measureMovingImages(root: HTMLElement) {
   const widths = new Map<string, number>()
   for (const img of root.querySelectorAll<HTMLElement>('.is-morphing.k-image .b-image-frame img')) {
-    widths.set(getComputedStyle(img).viewTransitionName, img.getBoundingClientRect().width)
+    const name = getComputedStyle(img).viewTransitionName
+    if (name && name !== 'none') widths.set(name, img.getBoundingClientRect().width)
   }
   return widths
 }

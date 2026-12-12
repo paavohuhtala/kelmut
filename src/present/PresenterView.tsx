@@ -8,20 +8,18 @@ import type { DeckEntry } from '../storage/decks'
 import { useDeckStore } from '../store/useDeckStore'
 import { ThemeContext } from '../themes'
 import { showLink, type ShowMessage } from './showLink'
+import { perform, readShowKey } from './controls'
 import {
   back,
-  blankFor,
   forward,
   jumpTo,
+  resolvePosition,
   revealsOf,
   shownLeft,
   startPosition,
-  toFirst,
-  toLast,
-  typeSlideNumber,
   upNext,
   type Blank,
-  type Move,
+  type Plan,
   type Position,
   type UpNext,
 } from './steps'
@@ -62,19 +60,24 @@ type Props = { deckId: string; deck: Deck; startSlideId: string; onTarget: (minu
 
 function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
   const [timer, setTimer] = useState<Timer>(stoppedTimer)
-  const now = useNow()
   const { slides } = deck
   const [at, setAt] = useState<Position>(() => startPosition(slides, startSlideId))
   const [choosing, setChoosing] = useState(false)
   const [typed, setTyped] = useState('')
   const [blank, setBlank] = useState<Blank>(null)
   const link = useRef<ReturnType<typeof showLink>>(null)
-  const index = Math.min(at.index, slides.length - 1)
+  const here = resolvePosition(slides, at)
+  const { index } = here
   const slide = slides[index]
 
-  const move = (plan: (slides: Deck['slides'], at: Position) => Move | null) => {
-    const next = plan(slides, at)
+  // The answer to `where` can be sent before the audience screen hears what this window did since, so it's ignored then.
+  const actedSinceAsking = useRef(false)
+  const acted = () => (actedSinceAsking.current = true)
+
+  const move = (plan: Plan) => {
+    const next = plan(slides, here)
     if (!next) return
+    acted()
     link.current?.send({ type: 'move', move: next })
     setAt(next.to)
     setTimer((t) => startOnMove(t, Date.now()))
@@ -83,48 +86,35 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
     link.current?.send({ type: 'end' })
     window.close()
   }
-
   const cover = (next: Blank) => {
+    acted()
     setBlank(next)
     link.current?.send({ type: 'blank', blank: next })
   }
-  // A step while the audience screen is covered brings the slide back first, so nothing goes by unseen.
-  const step = (plan: typeof forward) => (blank ? cover(null) : move(plan))
-
-  const keys: Record<string, () => void> = {
-    ArrowRight: () => step(forward),
-    ArrowDown: () => step(forward),
-    PageDown: () => step(forward),
-    ' ': () => step(forward),
-    ArrowLeft: () => step(back),
-    ArrowUp: () => step(back),
-    PageUp: () => step(back),
-    Home: () => move(toFirst),
-    End: () => move(toLast),
-    Escape: end,
-  }
-  const jump = (slideNumber: number) => move((s, from) => jumpTo(s, from, slideNumber - 1))
+  const controls = { blank, move, cover, end }
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (choosing || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return
-    const number = typeSlideNumber(typed, e.key)
-    if (number.typed !== typed) {
-      link.current?.send({ type: 'typed', typed: number.typed })
-      setTyped(number.typed)
+    // Inputs take every key, and a focused button takes Enter and Space. Clicker keys still work after a click.
+    if (choosing || e.target instanceof HTMLInputElement) return
+    if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return
+    const read = readShowKey(e, typed, blank)
+    if (read.typed !== typed) {
+      acted()
+      link.current?.send({ type: 'typed', typed: read.typed })
+      setTyped(read.typed)
     }
-    const blankTo = blankFor(blank, e.key)
-    const action = number.handled ? () => number.number && jump(number.number) : blankTo !== undefined ? () => cover(blankTo) : keys[e.key]
-    if (!action || e.ctrlKey || e.metaKey || e.altKey) return
-    e.preventDefault()
-    action()
+    if (read.handled) e.preventDefault()
+    if (read.action) perform(read.action, controls)
   })
   const onShowMessage = useEffectEvent((message: ShowMessage) => {
     if (message.type === 'move') {
       setAt(message.move.to)
       setTimer((t) => startOnMove(t, Date.now()))
     } else if (message.type === 'at') {
-      setAt(message.at)
-      setBlank(message.blank)
+      if (!message.answer || !actedSinceAsking.current) {
+        setAt(message.at)
+        setBlank(message.blank)
+      }
     } else if (message.type === 'blank') setBlank(message.blank)
     else if (message.type === 'end') window.close()
     else if (message.type === 'typed') setTyped(message.typed)
@@ -139,6 +129,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
       opened.close()
       window.removeEventListener('keydown', onKey)
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- onKey and onShowMessage are effect events
   }, [deckId])
 
   useEffect(() => {
@@ -147,7 +138,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
 
   if (!slide) return null
   const reveals = revealsOf(slide)
-  const held = new Set(reveals.slice(at.step).map((s) => s.id))
+  const held = new Set(reveals.slice(here.step).map((s) => s.id))
 
   return (
     <div className="presenter-view">
@@ -157,13 +148,25 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
             <LayoutGrid size={16} strokeWidth={1.75} aria-hidden />
             Slides
           </button>
-          <button type="button" className="icon-button" aria-label="Previous" title="Previous" onClick={() => step(back)}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Previous"
+            title="Previous"
+            onClick={() => perform({ kind: 'step', plan: back }, controls)}
+          >
             <ChevronLeft size={18} strokeWidth={1.75} aria-hidden />
           </button>
           <span>
             Slide {index + 1} of {slides.length}
           </span>
-          <button type="button" className="icon-button" aria-label="Next" title="Next" onClick={() => step(forward)}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Next"
+            title="Next"
+            onClick={() => perform({ kind: 'step', plan: forward }, controls)}
+          >
             <ChevronRight size={18} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
@@ -189,44 +192,13 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
         <div className={`presenter-view-slide${blank ? ' is-blanked' : ''}`}>
           <Slide slide={slide} mode="present" motion={{ held, moving: noMoving }} />
         </div>
-        <div className="presenter-view-times">
-          <span>{clock.format(now)}</span>
-          <span className="presenter-view-timer">
-            <span>{formatDuration(elapsed(timer, now))}</span>
-            {isRunning(timer) ? (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Pause timer"
-                title="Pause timer"
-                onClick={() => setTimer(pauseTimer(timer, Date.now()))}
-              >
-                <Pause size={16} strokeWidth={1.75} aria-hidden />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Start timer"
-                title="Start timer"
-                onClick={() => setTimer(startTimer(timer, Date.now()))}
-              >
-                <Play size={16} strokeWidth={1.75} aria-hidden />
-              </button>
-            )}
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Reset timer"
-              title="Reset timer"
-              onClick={() => setTimer(resetTimer(timer, Date.now()))}
-            >
-              <RotateCcw size={16} strokeWidth={1.75} aria-hidden />
-            </button>
-          </span>
-          <TargetTime minutes={deck.targetMinutes} elapsedMs={elapsed(timer, now)} onChange={onTarget} />
-          <span>{slidesLeft(shownLeft(slides, index))}</span>
-        </div>
+        <PresenterTimes
+          timer={timer}
+          onTimer={setTimer}
+          targetMinutes={deck.targetMinutes}
+          onTarget={onTarget}
+          slidesLeft={shownLeft(slides, index)}
+        />
       </div>
       <div className="presenter-view-side">
         <section className="presenter-view-notes" aria-label="Speaker notes">
@@ -238,7 +210,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
           ) : (
             <>
               <h2 id="presenter-view-next">Next</h2>
-              <NextUp next={upNext(slides, { index, step: at.step })} />
+              <NextUp next={upNext(slides, here)} />
             </>
           )}
         </section>
@@ -249,7 +221,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
           current={index}
           onPick={(i) => {
             setChoosing(false)
-            jump(i + 1)
+            move((all, from) => jumpTo(all, from, i))
           }}
           onClose={() => setChoosing(false)}
         />
@@ -295,6 +267,59 @@ function NextUp({ next }: { next: UpNext }) {
         <span>{next.label}</span>
       </p>
       <p className="presenter-view-empty">{next.left} until next slide</p>
+    </div>
+  )
+}
+
+type TimesProps = {
+  timer: Timer
+  onTimer: (timer: Timer) => void
+  targetMinutes: number | undefined
+  onTarget: (minutes: number | undefined) => void
+  slidesLeft: number
+}
+
+/** Ticks every second on its own, so the slides above it don't render again with the clock. */
+function PresenterTimes({ timer, onTimer, targetMinutes, onTarget, slidesLeft: left }: TimesProps) {
+  const now = useNow()
+  return (
+    <div className="presenter-view-times">
+      <span>{clock.format(now)}</span>
+      <span className="presenter-view-timer">
+        <span>{formatDuration(elapsed(timer, now))}</span>
+        {isRunning(timer) ? (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Pause timer"
+            title="Pause timer"
+            onClick={() => onTimer(pauseTimer(timer, Date.now()))}
+          >
+            <Pause size={16} strokeWidth={1.75} aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Start timer"
+            title="Start timer"
+            onClick={() => onTimer(startTimer(timer, Date.now()))}
+          >
+            <Play size={16} strokeWidth={1.75} aria-hidden />
+          </button>
+        )}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Reset timer"
+          title="Reset timer"
+          onClick={() => onTimer(resetTimer(timer, Date.now()))}
+        >
+          <RotateCcw size={16} strokeWidth={1.75} aria-hidden />
+        </button>
+      </span>
+      <TargetTime minutes={targetMinutes} elapsedMs={elapsed(timer, now)} onChange={onTarget} />
+      <span>{slidesLeft(left)}</span>
     </div>
   )
 }

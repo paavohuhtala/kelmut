@@ -187,3 +187,11 @@ test('blanks the audience screen from either window, and a step brings it back',
   await page.keyboard.press('b')
   await expect(notice).toBeHidden()
 })
+
+test('clicker keys keep working after clicking a button in the presenter view', async ({ page }) => {
+  const view = await openFromMenu(page, 'Open presenter view')
+  await view.getByRole('button', { name: 'Next' }).click()
+  await expect(view.getByText('Slide 2 of 8')).toBeVisible()
+  await view.keyboard.press('PageDown')
+  await expect(view.getByText('Slide 3 of 8')).toBeVisible()
+})

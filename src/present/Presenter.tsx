@@ -5,20 +5,8 @@ import { showSharperPictures, matchedBlocks, measureMovingImages } from '../rend
 import { enteringWith, playEntrances, prefersReducedMotion } from '../render/motion'
 import { Slide, type Motion } from '../render/Slide'
 import { showLink, type ShowMessage } from './showLink'
-import {
-  back,
-  blankFor,
-  forward,
-  jumpTo,
-  revealsOf,
-  startPosition,
-  toFirst,
-  toLast,
-  typeSlideNumber,
-  type Blank,
-  type Move,
-  type Position,
-} from './steps'
+import { perform, readShowKey } from './controls'
+import { back, forward, resolvePosition, revealsOf, startPosition, type Blank, type Move, type Plan, type Position } from './steps'
 import './present.css'
 
 type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
@@ -34,18 +22,20 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
   const root = useRef<HTMLDivElement>(null)
   const link = useRef<ReturnType<typeof showLink>>(null)
 
-  const slide = slides[Math.min(at.index, slides.length - 1)]
+  const here = resolvePosition(slides, at)
+  const slide = slides[here.index]
   const reveals = revealsOf(slide)
+  const transitioning = useRef<ViewTransition>(null)
 
-  const move = (plan: (slides: SlideData[], at: Position) => Move | null) => {
-    const next = plan(slides, at)
+  const move = (plan: Plan) => {
+    const next = plan(slides, here)
     if (!next) return
     link.current?.send({ type: 'move', move: next })
     play(next)
   }
 
   const play = (next: Move) => {
-    if (next.to.index === at.index && next.to.step === at.step) return
+    if (!slides[next.to.index] || (next.to.index === here.index && next.to.step === here.step)) return
     const apply = () =>
       flushSync(() => {
         setAt(next.to)
@@ -78,18 +68,20 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
       await Promise.all(images.map((img) => img.decode().catch(() => {})))
       if (root.current) after = measureMovingImages(root.current)
     })
+    transitioning.current = viewTransition
     let hidden: Animation[] = []
     viewTransition.ready.then(() => (hidden = showSharperPictures(before, after))).catch(() => {})
     viewTransition.finished.finally(() => {
       for (const animation of hidden) animation.cancel()
+      // A quick next move skips this transition, and its cleanup must not undo the one that replaced it.
+      if (transitioning.current !== viewTransition) return
+      transitioning.current = null
       delete html.dataset.transition
       delete html.dataset.direction
       html.style.removeProperty('--transition-duration')
       setMoving(noMoving)
     })
   }
-
-  const jump = (slideNumber: number) => move((s, from) => jumpTo(s, from, slideNumber - 1))
 
   const exit = ({ tellPresenterView = true } = {}) => {
     if (tellPresenterView) link.current?.send({ type: 'end' })
@@ -101,52 +93,38 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     setBlank(next)
     link.current?.send({ type: 'blank', blank: next })
   }
-  // A step while the screen is covered brings the slide back first, so nothing goes by unseen.
-  const step = (plan: typeof forward) => (blank ? cover(null) : move(plan))
+  const controls = { blank, move, cover, end: () => exit() }
 
-  const keys: Record<string, () => void> = {
-    ArrowRight: () => step(forward),
-    ArrowDown: () => step(forward),
-    PageDown: () => step(forward),
-    ' ': () => step(forward),
-    Enter: () => step(forward),
-    ArrowLeft: () => step(back),
-    ArrowUp: () => step(back),
-    PageUp: () => step(back),
-    Backspace: () => step(back),
-    Home: () => move(toFirst),
-    End: () => move(toLast),
-    Escape: () => exit(),
-  }
-
+  // Presenting takes every key, including the editor's shortcuts underneath, which would otherwise still edit the deck.
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    const number = typeSlideNumber(typed.current, e.key)
-    if (number.typed !== typed.current) link.current?.send({ type: 'typed', typed: number.typed })
-    typed.current = number.typed
-    const blankTo = blankFor(blank, e.key)
-    const action = number.handled ? () => number.number && jump(number.number) : blankTo !== undefined ? () => cover(blankTo) : keys[e.key]
-    if (!action || e.ctrlKey || e.metaKey || e.altKey) return
-    e.preventDefault()
     e.stopPropagation()
-    action()
+    const read = readShowKey(e, typed.current, blank)
+    if (read.typed !== typed.current) link.current?.send({ type: 'typed', typed: read.typed })
+    typed.current = read.typed
+    if (read.handled) e.preventDefault()
+    if (read.action) perform(read.action, controls)
   })
+  const announce = (answer: boolean) => link.current?.send({ type: 'at', at: here, blank, answer })
   const onShowMessage = useEffectEvent((message: ShowMessage) => {
     if (message.type === 'move') play(message.move)
-    else if (message.type === 'where') link.current?.send({ type: 'at', at, blank })
+    else if (message.type === 'where') announce(true)
     else if (message.type === 'blank') setBlank(message.blank)
     else if (message.type === 'end') exit({ tellPresenterView: false })
     else if (message.type === 'typed') typed.current = message.typed
   })
+  // A presenter view that is already open learns where the presentation starts.
+  const onLinkOpen = useEffectEvent(() => announce(false))
   useEffect(() => {
     const opened = showLink(deckId, (message) => onShowMessage(message))
     link.current = opened
+    onLinkOpen()
     return () => opened.close()
   }, [deckId])
 
-  const onClick = useEffectEvent(() => step(forward))
+  const onClick = useEffectEvent(() => perform({ kind: 'step', plan: forward }, controls))
   const onContextMenu = useEffectEvent((e: MouseEvent) => {
     e.preventDefault()
-    step(back)
+    perform({ kind: 'step', plan: back }, controls)
   })
   const onFullscreenChange = useEffectEvent(() => {
     if (fullscreen && !document.fullscreenElement) exit()
@@ -158,13 +136,20 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     if (fullscreen) stage?.requestFullscreen?.().catch(() => {})
     const handleFullscreen = () => onFullscreenChange()
     const handleClick = () => onClick()
+    const swallow = (e: Event) => {
+      e.stopPropagation()
+      e.preventDefault()
+    }
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     document.addEventListener('fullscreenchange', handleFullscreen)
     window.addEventListener('keydown', onKey, true)
+    for (const type of ['copy', 'cut', 'paste']) window.addEventListener(type, swallow, true)
     stage?.addEventListener('click', handleClick)
     stage?.addEventListener('contextmenu', onContextMenu)
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreen)
       window.removeEventListener('keydown', onKey, true)
+      for (const type of ['copy', 'cut', 'paste']) window.removeEventListener(type, swallow, true)
       stage?.removeEventListener('click', handleClick)
       stage?.removeEventListener('contextmenu', onContextMenu)
     }
@@ -174,13 +159,13 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
   const playEntering = useEffectEvent(() => {
     const stage = root.current?.querySelector<HTMLElement>('.slide')
     if (!stage || prefersReducedMotion() || lastMove === 'back') return
-    if (lastMove === 'reveal') playEntrances(stage, [reveals[at.step - 1]])
+    if (lastMove === 'reveal') playEntrances(stage, [reveals[here.step - 1]])
     else playEntrances(stage, enteringWith(slide.root, moving))
   })
   // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new position is the trigger, not a value it reads
   useLayoutEffect(() => playEntering(), [at, lastMove])
 
-  const motion: Motion = { held: new Set(reveals.slice(at.step).map((s) => s.id)), moving }
+  const motion: Motion = { held: new Set(reveals.slice(here.step).map((s) => s.id)), moving }
 
   return createPortal(
     <div ref={root} className="presenter">

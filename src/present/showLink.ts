@@ -8,7 +8,8 @@ export type ShowMessage =
   | { type: 'move'; move: Move }
   /** The presenter view asks where the show is when it opens. */
   | { type: 'where' }
-  | { type: 'at'; at: Position; blank: Blank }
+  /** Where the audience screen is: an answer to `where`, or news when it starts with a presenter view already open. */
+  | { type: 'at'; at: Position; blank: Blank; answer: boolean }
   | { type: 'blank'; blank: Blank }
   | { type: 'end' }
   /** A slide number being typed in either window, so the presenter view can show where Enter goes. */

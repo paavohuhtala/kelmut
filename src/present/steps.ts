@@ -11,6 +11,15 @@ export type Position = { index: number; step: number }
  */
 export type Move = { to: Position; kind: 'reveal' | 'hide' | 'slide'; direction: 'forward' | 'back' }
 
+/** Works out a move from a place in the slides, or null when there is nowhere to go. */
+export type Plan = (slides: Slide[], at: Position) => Move | null
+
+/** Keeps a position inside the slides, which can change under a running presentation. */
+export function resolvePosition(slides: Slide[], at: Position): Position {
+  const index = Math.max(0, Math.min(at.index, slides.length - 1))
+  return { index, step: Math.max(0, Math.min(at.step, revealsOf(slides[index]).length)) }
+}
+
 export const revealsOf = (slide: Slide) => slotsInOrder(slide.root).filter((s) => s.block?.reveal)
 
 /** The next shown slide after `index`, or -1. Hidden slides are only reached by jumping to them. */

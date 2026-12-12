@@ -6,7 +6,7 @@ A local-first, browser-based presentation editor. Slides are structured content 
 - Node through **fnm**. Run `fnm use` (or `fnm install --lts` first) before node commands. The project pins its version in `.node-version`.
 - **pnpm** is the package manager. Don't use npm or yarn, and don't commit other lockfiles.
 - The application lives at the repository root. `prototypes/` is a separate package with its own dependencies, kept as a record of what the prototype phase found (`prototypes/README.md`). Don't import from it. Port with tests instead.
-- Checks: `pnpm check` (typecheck, oxlint, oxfmt check, Vitest). `pnpm format` formats with oxfmt and applies oxlint's fixes. `pnpm test:e2e` runs Playwright against a dev server on port 5199. `pnpm build` also builds the service worker.
+- Checks: `pnpm check` (typecheck, oxlint, oxfmt check, Vitest). `pnpm format` formats with oxfmt and applies oxlint's fixes. `pnpm test:e2e` runs Playwright against a dev server on port 5199. `pnpm test:firefox` runs them in Firefox. `pnpm test:offline` builds the app and checks it works offline, against a preview on port 5198. `pnpm build` also builds the service worker.
 - Unit tests sit next to their module as `*.test.ts`. End-to-end tests go in `e2e/`.
 - `/?sheet` renders the sample deck in every theme and variant, for checking renderer and theme changes.
 

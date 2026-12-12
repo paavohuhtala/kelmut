@@ -51,7 +51,8 @@ test.beforeEach(async ({ page }) => {
   await setZoom(page, 'Slide 3', '2.5')
 })
 
-test('a crop change keeps the larger picture in front, so it never blurs', async ({ page }) => {
+test('a crop change keeps the larger picture in front, so it never blurs', async ({ page, browserName }) => {
+  test.skip(browserName === 'firefox', 'Firefox has no nested view transition groups, so it crossfades the crops instead')
   await page.getByRole('button', { name: 'Slide 2' }).click()
   await page.getByRole('button', { name: 'Present', exact: true }).click()
   await expect(page.locator('.presenter')).toBeVisible()

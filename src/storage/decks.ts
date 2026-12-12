@@ -44,7 +44,13 @@ async function withDocument<T>(docName: string, work: (store: DeckStore) => T) {
   return result
 }
 
+// A deck made while the first visit's sample deck is still being made would end up behind it.
 export async function createDeck(deck: Deck): Promise<DeckEntry> {
+  await ensureDecks()
+  return addDeck(deck)
+}
+
+async function addDeck(deck: Deck): Promise<DeckEntry> {
   const id = newId('deck')
   const docName = `kelmut-deck-${id}`
   await withDocument(docName, (store) => store.seed(deck))
@@ -92,7 +98,7 @@ function ensureDecks() {
       const deck = await withDocument(LEGACY_DOC, (store) => store.getSnapshot())
       if (deck && deck.slides.length) return void (await saveEntry(entryOf(newId('deck'), LEGACY_DOC, deck)))
     }
-    await createDeck(sampleDeck())
+    await addDeck(sampleDeck())
   })()
   return firstRun
 }
@@ -123,6 +129,7 @@ export async function exportDeck(entry: DeckEntry): Promise<Blob> {
 
 /** Adds a deck from a `.kelmut` file as a new deck. Throws `DeckFileError` for files that aren't decks or are damaged. */
 export async function importDeck(file: Blob): Promise<DeckEntry> {
+  await ensureDecks()
   const { deck, update, assets } = unpackDeck(new Uint8Array(await file.arrayBuffer()))
   // The deck is read in memory first, so a damaged one leaves nothing behind.
   const imported = readImport(deck, update)

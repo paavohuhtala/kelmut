@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { reloadWhenSaved } from './saved'
 import { openSample } from './open'
+import { pasteData } from './pasteImage'
 
 const canvas = (page: Page) => page.locator('.canvas')
 const area = (page: Page, index: number) => canvas(page).locator('.slot').nth(index)
@@ -91,14 +92,6 @@ test('edits a caption', async ({ page }) => {
   await expect(canvas(page).getByText('March, before work started 2026')).toBeVisible()
 })
 
-async function pasteInto(page: Page, data: Record<string, string>) {
-  await page.evaluate((entries) => {
-    const transfer = new DataTransfer()
-    for (const [type, value] of Object.entries(entries)) transfer.setData(type, value)
-    document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }))
-  }, data)
-}
-
 const googleDocs =
   '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1">' +
   '<h2 style="font-size:20pt;color:#c00"><span style="font-family:Georgia">Plan</span></h2>' +
@@ -108,7 +101,7 @@ const googleDocs =
 test('pastes from a document as plain paragraphs in the theme', async ({ page }) => {
   await page.getByRole('button', { name: 'New slide' }).click()
   await area(page, 1).getByRole('button', { name: 'Add text' }).click()
-  await pasteInto(page, { 'text/html': googleDocs, 'text/plain': 'Plan\nBold then code\nLast' })
+  await pasteData(page, { 'text/html': googleDocs, 'text/plain': 'Plan\nBold then code\nLast' })
   const text = area(page, 1).locator('.ProseMirror')
   await expect(text.locator('p')).toHaveText(['Plan', 'Bold then code', 'Last'])
   await expect(text.locator('strong')).toHaveText(['Bold'])
@@ -120,14 +113,14 @@ test('pastes from a document as plain paragraphs in the theme', async ({ page })
 test('pastes several lines into a heading as one line', async ({ page }) => {
   await page.getByRole('button', { name: 'New slide' }).click()
   await area(page, 0).getByRole('button', { name: 'Add heading' }).click()
-  await pasteInto(page, { 'text/html': '<p>Big</p><p>news</p>', 'text/plain': 'Big\nnews' })
+  await pasteData(page, { 'text/html': '<p>Big</p><p>news</p>', 'text/plain': 'Big\nnews' })
   await expect(canvas(page).getByRole('heading', { name: 'Big news' })).toBeVisible()
 })
 
 test('pastes plain text lists as lists', async ({ page }) => {
   await page.getByRole('button', { name: 'New slide' }).click()
   await area(page, 1).getByRole('button', { name: 'Add text' }).click()
-  await pasteInto(page, { 'text/plain': 'Bring\n- rope\n- lamp' })
+  await pasteData(page, { 'text/plain': 'Bring\n- rope\n- lamp' })
   await expect(area(page, 1).locator('li')).toHaveText(['rope', 'lamp'])
 })
 
@@ -143,7 +136,7 @@ test('shrinking keeps the theme sizes for text that fits them', async ({ page })
 test('warns about text that does not fit, and shrinks it on request', async ({ page }) => {
   await page.getByRole('button', { name: 'New slide' }).click()
   await area(page, 1).getByRole('button', { name: 'Add text' }).click()
-  await pasteInto(page, { 'text/plain': Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join('\n') })
+  await pasteData(page, { 'text/plain': Array.from({ length: 30 }, (_, i) => `Line ${i + 1}`).join('\n') })
   const warning = area(page, 1).getByRole('status')
   await expect(warning).toHaveText("Text doesn't fitShrink to fit")
   const text = area(page, 1).locator('.fit')
@@ -165,7 +158,7 @@ test('warns about text that does not fit, and shrinks it on request', async ({ p
 test('still warns when even the smallest text does not fit, without offering to shrink', async ({ page }) => {
   await page.getByRole('button', { name: 'New slide' }).click()
   await area(page, 1).getByRole('button', { name: 'Add text' }).click()
-  await pasteInto(page, { 'text/plain': Array.from({ length: 3000 }, (_, i) => `Line ${i + 1}`).join('\n') })
+  await pasteData(page, { 'text/plain': Array.from({ length: 3000 }, (_, i) => `Line ${i + 1}`).join('\n') })
   await page.getByRole('checkbox', { name: 'Shrink text to fit' }).check()
   await expect(area(page, 1).getByRole('status')).toHaveText("Text doesn't fit")
 })

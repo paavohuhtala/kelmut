@@ -11,7 +11,9 @@
     "format": "oxfmt && oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project chromium",
+    "test:firefox": "playwright test --project firefox",
+    "test:offline": "playwright test -c playwright.offline.config.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "dependencies": {

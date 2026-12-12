@@ -3,7 +3,10 @@ import { areas, menuItem, openSample, thumbs } from './open'
 
 const content = (page: Page, n: number) => thumbs(page).nth(n).locator('.thumb-slide')
 
-test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
+// Firefox grants clipboard access to tests through its preferences instead.
+test.use({
+  permissions: async ({ browserName }, provide) => provide(browserName === 'chromium' ? ['clipboard-read', 'clipboard-write'] : []),
+})
 
 test.beforeEach(async ({ page }) => {
   await openSample(page)
@@ -72,6 +75,8 @@ test('copies from the area menu and pastes with the keyboard', async ({ page }) 
   await splitSubtitle(page)
   await areas(page).nth(1).click({ button: 'right' })
   await menuItem(page, 'Copy').click()
+  // Copying from a menu writes to the clipboard in the background.
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Field report, autumn season')
   await areas(page).nth(2).focus()
   await page.keyboard.press('Control+v')
   await expect(areas(page).nth(2)).toContainText('Field report, autumn season')

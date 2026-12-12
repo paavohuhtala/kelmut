@@ -39,6 +39,7 @@ describe('decks', () => {
   })
 
   it('refuses a damaged deck file and keeps nothing of it', async () => {
+    await storage.decks.listDecks()
     const before = await indexedDB.databases()
     const file = zipSync({
       'manifest.json': strToU8(JSON.stringify({ format: 'kelmut-deck', version: 1, assets: {} })),

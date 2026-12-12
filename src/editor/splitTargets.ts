@@ -41,6 +41,17 @@ function nearestSlotId(scopes: Element[], x: number, y: number) {
   return nearest?.el.dataset.slotId ?? null
 }
 
+/**
+ * How a click at a point inside an area, given as fractions of its width and height, would cut it. Null in the middle,
+ * where the direction would be a guess.
+ */
+export function cutAt(fx: number, fy: number) {
+  if (Math.abs(fx - 0.5) < DEADZONE_HALF_SIDE && Math.abs(fy - 0.5) < DEADZONE_HALF_SIDE) return null
+  // Nearer the top or bottom edge than the sides, the pointer is pointing across the area, so the cut runs top to bottom.
+  const dir: 'row' | 'col' = Math.min(fy, 1 - fy) < Math.min(fx, 1 - fx) ? 'row' : 'col'
+  return { dir, step: nearestStep(dir === 'row' ? fx : fy) }
+}
+
 function cutTarget(container: Element, x: number, y: number): SplitTarget | null {
   const hit = Array.from(container.querySelectorAll<HTMLElement>('[data-slot-id]'))
     .map((el) => ({ el, r: el.getBoundingClientRect() }))
@@ -48,12 +59,9 @@ function cutTarget(container: Element, x: number, y: number): SplitTarget | null
     .toSorted((a, b) => a.r.width * a.r.height - b.r.width * b.r.height)[0]
   if (!hit) return null
   const { el, r } = hit
-  const fx = (x - r.left) / r.width
-  const fy = (y - r.top) / r.height
-  if (Math.abs(fx - 0.5) < DEADZONE_HALF_SIDE && Math.abs(fy - 0.5) < DEADZONE_HALF_SIDE) return null
-  // Nearer the top or bottom edge than the sides, the pointer is pointing across the area, so the cut runs top to bottom.
-  const dir = Math.min(fy, 1 - fy) < Math.min(fx, 1 - fx) ? 'row' : 'col'
-  const step = nearestStep(dir === 'row' ? fx : fy)
+  const cut = cutAt((x - r.left) / r.width, (y - r.top) / r.height)
+  if (!cut) return null
+  const { dir, step } = cut
   const line: Rect =
     dir === 'row'
       ? { left: r.left + r.width * step.fraction - LINE / 2, top: r.top, width: LINE, height: r.height }

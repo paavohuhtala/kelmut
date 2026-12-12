@@ -142,6 +142,16 @@ describe('DeckStore', () => {
     expect(current(store).slides).toEqual([second, first])
   })
 
+  it('undoes a slide move in one step, and keeps the moved slide whole', () => {
+    const store = storeWith()
+    const before = current(store).slides
+    const last = before[before.length - 1]
+    store.update((d) => moveSlide(d, last.id, 0))
+    expect(current(store).slides[0]).toEqual(last)
+    store.undoManager.undo()
+    expect(current(store).slides).toEqual(before)
+  })
+
   it('reads text edits made directly in a fragment', () => {
     const store = storeWith()
     const heading = blocksIn(current(store).slides[0].root)[0]

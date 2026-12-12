@@ -24,16 +24,23 @@ const ENTRY_SAVE_MS = 1000
 
 /** Keeps the home screen's copy of the deck current. Opening a deck changes nothing. */
 function useDeckEntry(entry: DeckEntry, deck: Deck | null) {
-  const opened = useRef<Deck | null>(null)
+  const saved = useRef<string | null>(null)
   const unsaved = useRef<Deck | null>(null)
   const save = useEffectEvent(() => {
-    if (unsaved.current) void updateEntry(entryOf(entry.id, entry.docName, unsaved.current))
+    const next = unsaved.current
     unsaved.current = null
+    // Some browsers report a change on opening that changes nothing. It mustn't move the deck up the list.
+    const json = next && JSON.stringify(next)
+    if (!next || json === saved.current) return
+    saved.current = json
+    void updateEntry(entryOf(entry.id, entry.docName, next))
   })
   useEffect(() => {
     if (!deck) return
-    opened.current ??= deck
-    if (deck === opened.current) return
+    if (saved.current === null) {
+      saved.current = JSON.stringify(deck)
+      return
+    }
     unsaved.current = deck
     const timer = setTimeout(save, ENTRY_SAVE_MS)
     return () => clearTimeout(timer)

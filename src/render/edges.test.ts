@@ -23,7 +23,11 @@ describe('paddingFor', () => {
 
   it('meets a bleeding neighbour at the seam', () => {
     expect(paddingFor(bleedingImage, 'bleed')).toBe('calc(var(--seam) / 2)')
-    expect(paddingFor(bleedingImage, 'inset')).toBe('0px')
+    expect(paddingFor(bleedingImage, 'gap')).toBe('0px')
+  })
+
+  it('takes its half of the gap when the inset neighbour only took half', () => {
+    expect(paddingFor(bleedingImage, 'inset')).toBe('calc(var(--gap) / 2)')
   })
 })
 
@@ -32,6 +36,17 @@ describe('childEdges', () => {
 
   it('reports what lies beside each child along the split', () => {
     expect(childEdges(split, slideEdges, 0)).toEqual({ ...slideEdges, right: 'bleed' })
-    expect(childEdges(split, slideEdges, 1)).toEqual({ ...slideEdges, left: 'inset' })
+    expect(childEdges(split, slideEdges, 1)).toEqual({ ...slideEdges, left: 'gap' })
+  })
+
+  it('tells a mixed group that its inset neighbour pads only half the gap', () => {
+    const heading = area({ id: 'h', block: textBlock('Title') })
+    const mixed: SplitNode = { ...split, id: 'm' }
+    const column: SplitNode = { id: 'c', type: 'split', dir: 'col', sizes: [1, 1], children: [heading, mixed] }
+    expect(childEdges(column, slideEdges, 0).bottom).toBe('inset')
+    const rowEdges = childEdges(column, slideEdges, 1)
+    expect(rowEdges.top).toBe('inset')
+    // The heading's half and the image's half make one gap, as the text beside the image has.
+    expect(paddingFor(bleedingImage, childEdges(mixed, rowEdges, 1).top)).toBe('calc(var(--gap) / 2)')
   })
 })

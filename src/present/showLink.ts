@@ -1,4 +1,4 @@
-import type { Move, Position } from './steps'
+import type { Blank, Move, Position } from './steps'
 
 /**
  * What the audience screen and the presenter view tell each other. Either one can drive the show, so each move is
@@ -8,7 +8,8 @@ export type ShowMessage =
   | { type: 'move'; move: Move }
   /** The presenter view asks where the show is when it opens. */
   | { type: 'where' }
-  | { type: 'at'; at: Position }
+  | { type: 'at'; at: Position; blank: Blank }
+  | { type: 'blank'; blank: Blank }
   | { type: 'end' }
   /** A slide number being typed in either window, so the presenter view can show where Enter goes. */
   | { type: 'typed'; typed: string }

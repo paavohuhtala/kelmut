@@ -91,3 +91,15 @@ export function typeSlideNumber(typed: string, key: string): { typed: string; ha
   if (key === 'Escape') return { typed: '', handled: true }
   return { typed: '', handled: false }
 }
+
+/** The audience screen covered in black or white, or showing the slide. */
+export type Blank = 'black' | 'white' | null
+
+const blankKeys: Record<string, Exclude<Blank, null>> = { b: 'black', B: 'black', w: 'white', W: 'white' }
+
+/** B and W cover the audience screen, and the same key uncovers it. Undefined for any other key. */
+export function blankFor(current: Blank, key: string): Blank | undefined {
+  const color = blankKeys[key]
+  if (!color) return undefined
+  return current === color ? null : color
+}

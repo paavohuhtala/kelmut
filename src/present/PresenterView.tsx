@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, LayoutGrid, Pause, Play, RotateCcw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, EyeOff, LayoutGrid, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { blankDeck, setTargetMinutes } from '../model/ops'
 import type { Deck } from '../model/types'
@@ -10,6 +10,7 @@ import { ThemeContext } from '../themes'
 import { showLink, type ShowMessage } from './showLink'
 import {
   back,
+  blankFor,
   forward,
   jumpTo,
   revealsOf,
@@ -19,6 +20,7 @@ import {
   toLast,
   typeSlideNumber,
   upNext,
+  type Blank,
   type Move,
   type Position,
   type UpNext,
@@ -65,6 +67,7 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
   const [at, setAt] = useState<Position>(() => startPosition(slides, startSlideId))
   const [choosing, setChoosing] = useState(false)
   const [typed, setTyped] = useState('')
+  const [blank, setBlank] = useState<Blank>(null)
   const link = useRef<ReturnType<typeof showLink>>(null)
   const index = Math.min(at.index, slides.length - 1)
   const slide = slides[index]
@@ -81,14 +84,21 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
     window.close()
   }
 
+  const cover = (next: Blank) => {
+    setBlank(next)
+    link.current?.send({ type: 'blank', blank: next })
+  }
+  // A step while the audience screen is covered brings the slide back first, so nothing goes by unseen.
+  const step = (plan: typeof forward) => (blank ? cover(null) : move(plan))
+
   const keys: Record<string, () => void> = {
-    ArrowRight: () => move(forward),
-    ArrowDown: () => move(forward),
-    PageDown: () => move(forward),
-    ' ': () => move(forward),
-    ArrowLeft: () => move(back),
-    ArrowUp: () => move(back),
-    PageUp: () => move(back),
+    ArrowRight: () => step(forward),
+    ArrowDown: () => step(forward),
+    PageDown: () => step(forward),
+    ' ': () => step(forward),
+    ArrowLeft: () => step(back),
+    ArrowUp: () => step(back),
+    PageUp: () => step(back),
     Home: () => move(toFirst),
     End: () => move(toLast),
     Escape: end,
@@ -102,8 +112,9 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
       link.current?.send({ type: 'typed', typed: number.typed })
       setTyped(number.typed)
     }
-    const action = number.handled ? () => number.number && jump(number.number) : keys[e.key]
-    if (!action) return
+    const blankTo = blankFor(blank, e.key)
+    const action = number.handled ? () => number.number && jump(number.number) : blankTo !== undefined ? () => cover(blankTo) : keys[e.key]
+    if (!action || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
     action()
   })
@@ -111,7 +122,10 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
     if (message.type === 'move') {
       setAt(message.move.to)
       setTimer((t) => startOnMove(t, Date.now()))
-    } else if (message.type === 'at') setAt(message.at)
+    } else if (message.type === 'at') {
+      setAt(message.at)
+      setBlank(message.blank)
+    } else if (message.type === 'blank') setBlank(message.blank)
     else if (message.type === 'end') window.close()
     else if (message.type === 'typed') setTyped(message.typed)
   })
@@ -143,22 +157,36 @@ function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
             <LayoutGrid size={16} strokeWidth={1.75} aria-hidden />
             Slides
           </button>
-          <button type="button" className="icon-button" aria-label="Previous" title="Previous" onClick={() => move(back)}>
+          <button type="button" className="icon-button" aria-label="Previous" title="Previous" onClick={() => step(back)}>
             <ChevronLeft size={18} strokeWidth={1.75} aria-hidden />
           </button>
           <span>
             Slide {index + 1} of {slides.length}
           </span>
-          <button type="button" className="icon-button" aria-label="Next" title="Next" onClick={() => move(forward)}>
+          <button type="button" className="icon-button" aria-label="Next" title="Next" onClick={() => step(forward)}>
             <ChevronRight size={18} strokeWidth={1.75} aria-hidden />
           </button>
         </div>
-        <button type="button" className="button" onClick={end}>
-          End
-        </button>
+        <div className="presenter-view-steps">
+          {blank && <output className="presenter-view-notice">Audience screen is {blank}</output>}
+          {blank ? (
+            <button type="button" className="button is-primary" onClick={() => cover(null)}>
+              <Eye size={14} strokeWidth={2} aria-hidden />
+              Show
+            </button>
+          ) : (
+            <button type="button" className="toolbar-button" title="Blank the audience screen (B)" onClick={() => cover('black')}>
+              <EyeOff size={16} strokeWidth={1.75} aria-hidden />
+              Blank
+            </button>
+          )}
+          <button type="button" className="button" onClick={end}>
+            End
+          </button>
+        </div>
       </header>
       <div className="presenter-view-main">
-        <div className="presenter-view-slide">
+        <div className={`presenter-view-slide${blank ? ' is-blanked' : ''}`}>
           <Slide slide={slide} mode="present" motion={{ held, moving: noMoving }} />
         </div>
         <div className="presenter-view-times">

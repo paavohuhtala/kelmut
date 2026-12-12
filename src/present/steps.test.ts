@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { codeBlock, headingBlock, imageBlock, textBlock } from '../model/blocks'
 import { slideFromLayout } from '../model/ops'
 import type { Slide } from '../model/types'
-import { back, forward, jumpTo, revealLabel, shownLeft, startPosition, toFirst, toLast, typeSlideNumber, upNext } from './steps'
+import { back, blankFor, forward, jumpTo, revealLabel, shownLeft, startPosition, toFirst, toLast, typeSlideNumber, upNext } from './steps'
 
 const plain = () => slideFromLayout('title', [headingBlock('Plain')])
 const withReveals = () =>
@@ -108,5 +108,14 @@ describe('what the next press does', () => {
     expect(revealLabel(imageBlock('x.png', 'Coastline'))).toBe('Coastline')
     expect(revealLabel(imageBlock('x.png', ''))).toBe('Image')
     expect(revealLabel(textBlock(''))).toBe('Text')
+  })
+})
+
+describe('blanking the audience screen', () => {
+  it('covers it in black or white, and the same key uncovers it', () => {
+    expect(blankFor(null, 'b')).toBe('black')
+    expect(blankFor('black', 'B')).toBeNull()
+    expect(blankFor('black', 'w')).toBe('white')
+    expect(blankFor(null, 'x')).toBeUndefined()
   })
 })

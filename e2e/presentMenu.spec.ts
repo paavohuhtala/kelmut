@@ -163,3 +163,27 @@ test('jumps to a typed slide number in either window', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(view.getByText('Slide 1 of 8')).toBeVisible()
 })
+
+test('blanks the audience screen from either window, and a step brings it back', async ({ page }) => {
+  const view = await openFromMenu(page, 'Present with presenter view')
+  const cover = page.locator('.presenter-blank')
+  const notice = view.getByRole('status')
+
+  await view.keyboard.press('b')
+  await expect(cover).toHaveClass(/is-black/)
+  await expect(notice).toContainText('Audience screen is black')
+  await view.keyboard.press('ArrowRight')
+  await expect(cover).not.toHaveClass(/is-black/)
+  await expect(notice).toBeHidden()
+  await expect(view.getByText('Slide 1 of 8')).toBeVisible()
+
+  await page.keyboard.press('w')
+  await expect(notice).toContainText('Audience screen is white')
+  await view.getByRole('button', { name: 'Show' }).click()
+  await expect(cover).not.toHaveClass(/is-white/)
+
+  await view.getByRole('button', { name: 'Blank' }).click()
+  await expect(cover).toHaveClass(/is-black/)
+  await page.keyboard.press('b')
+  await expect(notice).toBeHidden()
+})

@@ -5,7 +5,20 @@ import { showSharperPictures, matchedBlocks, measureMovingImages } from '../rend
 import { enteringWith, playEntrances, prefersReducedMotion } from '../render/motion'
 import { Slide, type Motion } from '../render/Slide'
 import { showLink, type ShowMessage } from './showLink'
-import { back, forward, jumpTo, revealsOf, startPosition, toFirst, toLast, typeSlideNumber, type Move, type Position } from './steps'
+import {
+  back,
+  blankFor,
+  forward,
+  jumpTo,
+  revealsOf,
+  startPosition,
+  toFirst,
+  toLast,
+  typeSlideNumber,
+  type Blank,
+  type Move,
+  type Position,
+} from './steps'
 import './present.css'
 
 type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSlideId: string; onExit: (slideId: string) => void }
@@ -15,6 +28,7 @@ const noMoving: ReadonlyMap<string, string> = new Map()
 export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: Props) {
   const [at, setAt] = useState<Position>(() => startPosition(slides, startSlideId))
   const typed = useRef('')
+  const [blank, setBlank] = useState<Blank>(null)
   const [lastMove, setLastMove] = useState<Move['kind'] | 'start' | 'back'>('start')
   const [moving, setMoving] = useState(noMoving)
   const root = useRef<HTMLDivElement>(null)
@@ -83,16 +97,23 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     onExit(slide.id)
   }
 
+  const cover = (next: Blank) => {
+    setBlank(next)
+    link.current?.send({ type: 'blank', blank: next })
+  }
+  // A step while the screen is covered brings the slide back first, so nothing goes by unseen.
+  const step = (plan: typeof forward) => (blank ? cover(null) : move(plan))
+
   const keys: Record<string, () => void> = {
-    ArrowRight: () => move(forward),
-    ArrowDown: () => move(forward),
-    PageDown: () => move(forward),
-    ' ': () => move(forward),
-    Enter: () => move(forward),
-    ArrowLeft: () => move(back),
-    ArrowUp: () => move(back),
-    PageUp: () => move(back),
-    Backspace: () => move(back),
+    ArrowRight: () => step(forward),
+    ArrowDown: () => step(forward),
+    PageDown: () => step(forward),
+    ' ': () => step(forward),
+    Enter: () => step(forward),
+    ArrowLeft: () => step(back),
+    ArrowUp: () => step(back),
+    PageUp: () => step(back),
+    Backspace: () => step(back),
     Home: () => move(toFirst),
     End: () => move(toLast),
     Escape: () => exit(),
@@ -102,15 +123,17 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     const number = typeSlideNumber(typed.current, e.key)
     if (number.typed !== typed.current) link.current?.send({ type: 'typed', typed: number.typed })
     typed.current = number.typed
-    const action = number.handled ? () => number.number && jump(number.number) : keys[e.key]
-    if (!action) return
+    const blankTo = blankFor(blank, e.key)
+    const action = number.handled ? () => number.number && jump(number.number) : blankTo !== undefined ? () => cover(blankTo) : keys[e.key]
+    if (!action || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
     e.stopPropagation()
     action()
   })
   const onShowMessage = useEffectEvent((message: ShowMessage) => {
     if (message.type === 'move') play(message.move)
-    else if (message.type === 'where') link.current?.send({ type: 'at', at })
+    else if (message.type === 'where') link.current?.send({ type: 'at', at, blank })
+    else if (message.type === 'blank') setBlank(message.blank)
     else if (message.type === 'end') exit({ tellPresenterView: false })
     else if (message.type === 'typed') typed.current = message.typed
   })
@@ -120,10 +143,10 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     return () => opened.close()
   }, [deckId])
 
-  const onClick = useEffectEvent(() => move(forward))
+  const onClick = useEffectEvent(() => step(forward))
   const onContextMenu = useEffectEvent((e: MouseEvent) => {
     e.preventDefault()
-    move(back)
+    step(back)
   })
   const onFullscreenChange = useEffectEvent(() => {
     if (fullscreen && !document.fullscreenElement) exit()
@@ -164,6 +187,7 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
       <div className="presenter-stage">
         <Slide slide={slide} mode="present" motion={motion} />
       </div>
+      <div className={`presenter-blank${blank ? ` is-${blank}` : ''}`} />
     </div>,
     document.body,
   )

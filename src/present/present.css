@@ -299,3 +299,36 @@
 .presenter-view-grid button.is-hidden > :last-child {
   opacity: 0.4;
 }
+
+/* Covers the audience screen without touching the slide, so the presentation carries on underneath. */
+.presenter-blank {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+.presenter-blank.is-black,
+.presenter-blank.is-white {
+  opacity: 1;
+}
+.presenter-blank.is-black {
+  background: #000;
+}
+.presenter-blank.is-white {
+  background: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .presenter-blank {
+    transition: none;
+  }
+}
+
+.presenter-view-notice {
+  margin-right: 4px;
+  font-weight: 600;
+  color: var(--ui-warning);
+}
+.presenter-view-slide.is-blanked {
+  opacity: 0.35;
+}

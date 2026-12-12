@@ -39,15 +39,23 @@ Write literal, plain copy with nouns and verbs. Name the thing or the action.
 - **Palette.** Use neutrals with one deliberate accent for focus, selection and primary actions. Don't use default indigo/violet (`#6366f1`, `#8b5cf6`), diagonal gradients or blurred aurora blobs.
 - **Avoid the "tasteful AI" trap as well.** Don't reach for cream backgrounds, Fraunces/Playfair with JetBrains Mono, or terracotta and sage accents. Pick the look from the job, which is a precise, fast editing tool.
 - **Icons.** Use one consistent single-weight icon set (Lucide), and only where an icon is faster to recognize than a word or space is tight. Icon-only buttons need a tooltip and an accessible name.
+- **Overlays never cover where content starts.** An area's own controls and markers share one row in its top-right corner (`.area-corner`). The drag handle sits at the far right and keeps its slot while hidden, so markers beside it don't shift.
+- **Editing affordances step aside while typing.** Handles and similar controls hide while the caret is in their area.
+- **A warning sits where its problem is.** "Text doesn't fit" stays at the bottom right, where the overflow is, rather than in the corner row.
 - **Motion in the chrome** is short (100 to 200 ms) and functional, showing where something came from or went. Respect `prefers-reduced-motion`.
 
 Deck themes are user content and may be expressive. The rules above still apply to their defaults. Each bundled theme needs a reason to exist beyond "looks nice", and none should be the statistical average.
 
 ## Interaction
 
-- **One path per feature.** A feature has one obvious place. The exceptions are consistent, app-wide patterns: context menus, the command palette and keyboard shortcuts. These mirror existing actions and never add actions of their own.
+- **One visible control per feature.** A feature has at most one button or field in the chrome. Two visible controls that do the same thing are a bug, so remove one. These don't count as extra paths:
+  - Direct manipulation of the object itself: drag, double-click, a handle on it.
+  - App-wide patterns: the context menu, the command palette and keyboard shortcuts. The palette and shortcuts only mirror actions found elsewhere. The context menu may be the only place for an action on a single object (an area, a slide, a deck), and the palette then mirrors it.
+  - A control's own variants behind a split button or disclosure arrow, like Present and its menu.
+- **Text being edited keeps the browser's behaviour.** Right-clicking in it opens the browser's menu. App menus, and their copy, cut and paste, act on whole areas.
 - **Prefer direct manipulation** on the slide over inspector forms when the result is visual: split, resize with snapping, drag between slots.
 - **Make the safe action easy and the destructive action undoable** rather than confirmed. Use confirmation dialogs only for actions that can't be undone.
+- **Spacing is the theme's job.** The two sides of a gap between areas always add up to one theme gap, whichever of them extends to the slide edge.
 - **Contextual over global.** The inspector shows only what applies to the current selection.
 - **Simplify whenever you can.** When building or reviewing UI, look for controls, steps or options that can be removed, merged or inferred, and suggest the simplification to the user.
 
@@ -57,5 +65,6 @@ For every screen or component you touch:
 2. Does any string mention the implementation, restate its control, or use a banned word or character?
 3. Is there a badge, dot or tag for a normal state?
 4. Is any box there only to group things that spacing could group?
-5. Does this feature now have two entry points that aren't a consistent pattern?
-6. Does it work with the keyboard, have accessible names, and hold up with reduced motion?
+5. Does this feature now have a second visible control, beyond direct manipulation and the app-wide patterns?
+6. Does any overlay hide content or catch clicks meant for it?
+7. Does it work with the keyboard, have accessible names, and hold up with reduced motion?

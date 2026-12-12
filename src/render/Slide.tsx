@@ -177,8 +177,11 @@ function EditableSlot({ slot, className, content }: { slot: SlotNode; className:
       }}
       onDoubleClick={() => block?.kind === 'image' && startCrop(slot.id)}
       onContextMenu={(e) => {
-        e.preventDefault()
         e.stopPropagation()
+        // Inside text being edited, the browser's own menu cuts and copies the selection and suggests spellings.
+        const editing = document.activeElement
+        if (editing instanceof HTMLElement && editing.isContentEditable && editing.contains(e.target as Node)) return
+        e.preventDefault()
         selectSlot(slot.id)
         openAreaMenu(e, slot)
       }}

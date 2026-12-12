@@ -77,3 +77,9 @@ test('adds a slide before the one the menu opened on', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Slide 1' })).toHaveAttribute('aria-current', 'true')
   await expect(areas(page).filter({ hasText: 'Restoring' })).toHaveCount(0)
 })
+
+test('leaves right-clicks in text being edited to the browser', async ({ page }) => {
+  await areas(page).nth(1).getByText('Field report, autumn season').dblclick()
+  await areas(page).nth(1).getByText('Field report, autumn season').click({ button: 'right' })
+  await expect(menu(page)).toHaveCount(0)
+})

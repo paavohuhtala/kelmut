@@ -34,11 +34,55 @@
   gap: 8px;
   font-variant-numeric: tabular-nums;
 }
-.presenter-view-current {
+.presenter-view-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
   container-type: size;
 }
+.presenter-view-times {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  gap: 32px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+/* A text box includes room for descenders, which sets digits below the middle of the icons beside them. */
+.presenter-view-times span,
+.presenter-view-left {
+  text-box: trim-both cap alphabetic;
+}
+.presenter-view-timer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.presenter-view-timer > :first-child {
+  margin-right: 4px;
+}
+.presenter-view-left {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.presenter-view-left:hover {
+  text-decoration: underline;
+}
+.presenter-view-left.is-over {
+  color: var(--ui-warning);
+}
+.presenter-view-target {
+  width: 7em;
+  font: inherit;
+}
+/* The slide takes what the times row under it leaves. */
 .presenter-view-slide {
-  width: min(100cqw, calc(100cqh * 16 / 9));
+  width: min(100cqw, calc((100cqh - 48px) * 16 / 9));
 }
 .presenter-view-side {
   display: flex;

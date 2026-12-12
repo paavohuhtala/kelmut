@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { blankDeck } from '../model/ops'
+import { blankDeck, setTargetMinutes } from '../model/ops'
 import type { Deck } from '../model/types'
 import { kindIcon } from '../render/AddContent'
 import { Slide } from '../render/Slide'
@@ -21,14 +21,32 @@ import {
   type Position,
   type UpNext,
 } from './steps'
+import {
+  elapsed,
+  formatDuration,
+  isRunning,
+  pauseTimer,
+  resetTimer,
+  slidesLeft,
+  startOnMove,
+  startTimer,
+  stoppedTimer,
+  timeLeft,
+  type Timer,
+} from './timer'
 import './present.css'
 
 export function PresenterViewRoute({ entry, startSlideId }: { entry: DeckEntry; startSlideId: string }) {
-  const [deck] = useDeckStore(entry.docName, blankDeck)
+  const [deck, store] = useDeckStore(entry.docName, blankDeck)
   return (
     deck && (
       <ThemeContext value={deck.theme}>
-        <PresenterView deckId={entry.id} deck={deck} startSlideId={startSlideId} />
+        <PresenterView
+          deckId={entry.id}
+          deck={deck}
+          startSlideId={startSlideId}
+          onTarget={(minutes) => store.update((d) => setTargetMinutes(d, minutes))}
+        />
       </ThemeContext>
     )
   )
@@ -36,7 +54,11 @@ export function PresenterViewRoute({ entry, startSlideId }: { entry: DeckEntry; 
 
 const noMoving: ReadonlyMap<string, string> = new Map()
 
-function PresenterView({ deckId, deck, startSlideId }: { deckId: string; deck: Deck; startSlideId: string }) {
+type Props = { deckId: string; deck: Deck; startSlideId: string; onTarget: (minutes: number | undefined) => void }
+
+function PresenterView({ deckId, deck, startSlideId, onTarget }: Props) {
+  const [timer, setTimer] = useState<Timer>(stoppedTimer)
+  const now = useNow()
   const slides = useMemo(() => presentedSlides(deck.slides), [deck.slides])
   const [at, setAt] = useState<Position>(() => startPosition(deck.slides, slides, startSlideId))
   const link = useRef<ReturnType<typeof showLink>>(null)
@@ -48,6 +70,7 @@ function PresenterView({ deckId, deck, startSlideId }: { deckId: string; deck: D
     if (!next) return
     link.current?.send({ type: 'move', move: next })
     setAt(next.to)
+    setTimer((t) => startOnMove(t, Date.now()))
   }
   const end = () => {
     link.current?.send({ type: 'end' })
@@ -68,13 +91,15 @@ function PresenterView({ deckId, deck, startSlideId }: { deckId: string; deck: D
   }
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     const action = keys[e.key]
-    if (!action || e.target instanceof HTMLButtonElement) return
+    if (!action || e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return
     e.preventDefault()
     action()
   })
   const onShowMessage = useEffectEvent((message: ShowMessage) => {
-    if (message.type === 'move') setAt(message.move.to)
-    else if (message.type === 'at') setAt(message.at)
+    if (message.type === 'move') {
+      setAt(message.move.to)
+      setTimer((t) => startOnMove(t, Date.now()))
+    } else if (message.type === 'at') setAt(message.at)
     else if (message.type === 'end') window.close()
   })
 
@@ -115,9 +140,47 @@ function PresenterView({ deckId, deck, startSlideId }: { deckId: string; deck: D
           End
         </button>
       </header>
-      <div className="presenter-view-current">
+      <div className="presenter-view-main">
         <div className="presenter-view-slide">
           <Slide slide={slide} mode="present" motion={{ held, moving: noMoving }} />
+        </div>
+        <div className="presenter-view-times">
+          <span>{clock.format(now)}</span>
+          <span className="presenter-view-timer">
+            <span>{formatDuration(elapsed(timer, now))}</span>
+            {isRunning(timer) ? (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Pause timer"
+                title="Pause timer"
+                onClick={() => setTimer(pauseTimer(timer, Date.now()))}
+              >
+                <Pause size={16} strokeWidth={1.75} aria-hidden />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Start timer"
+                title="Start timer"
+                onClick={() => setTimer(startTimer(timer, Date.now()))}
+              >
+                <Play size={16} strokeWidth={1.75} aria-hidden />
+              </button>
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Reset timer"
+              title="Reset timer"
+              onClick={() => setTimer(resetTimer(timer, Date.now()))}
+            >
+              <RotateCcw size={16} strokeWidth={1.75} aria-hidden />
+            </button>
+          </span>
+          <TargetTime minutes={deck.targetMinutes} elapsedMs={elapsed(timer, now)} onChange={onTarget} />
+          <span>{slidesLeft(slides.length - 1 - index)}</span>
         </div>
       </div>
       <div className="presenter-view-side">
@@ -150,5 +213,55 @@ function NextUp({ next }: { next: UpNext }) {
       </p>
       <p className="presenter-view-empty">{next.left} until next slide</p>
     </div>
+  )
+}
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+
+/** The current time, updated every second. */
+function useNow() {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(tick)
+  }, [])
+  return now
+}
+
+type TargetProps = { minutes: number | undefined; elapsedMs: number; onChange: (minutes: number | undefined) => void }
+
+/** The time left against the deck's target. Clicking it sets the target, and an empty one removes it. */
+function TargetTime({ minutes, elapsedMs, onChange }: TargetProps) {
+  const [editing, setEditing] = useState(false)
+  if (editing)
+    return (
+      <input
+        className="presenter-view-target"
+        type="number"
+        min={1}
+        aria-label="Target time in minutes"
+        placeholder="Minutes"
+        defaultValue={minutes}
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the field only appears because it was asked for
+        autoFocus
+        onBlur={(e) => {
+          onChange(e.currentTarget.value ? Number(e.currentTarget.value) : undefined)
+          setEditing(false)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            setEditing(false)
+          }
+        }}
+      />
+    )
+  // Matches timeLeft, which reads over once a whole second has passed the target.
+  const over = minutes !== undefined && elapsedMs - minutes * 60_000 >= 1000
+  return (
+    <button type="button" className={`presenter-view-left${over ? ' is-over' : ''}`} title="Target time" onClick={() => setEditing(true)}>
+      {minutes === undefined ? 'Set target' : timeLeft(minutes, elapsedMs)}
+    </button>
   )
 }

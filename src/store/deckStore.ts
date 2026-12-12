@@ -162,6 +162,7 @@ export class DeckStore {
       theme: (this.meta.get('theme') as ThemeId | undefined) ?? 'clear',
       slides,
       shelf,
+      ...(typeof this.meta.get('targetMinutes') === 'number' ? { targetMinutes: this.meta.get('targetMinutes') as number } : {}),
     }
   }
 
@@ -182,6 +183,10 @@ export class DeckStore {
     this.writeSlides(next.slides)
     if (this.meta.get('title') !== next.title) this.meta.set('title', next.title)
     if (this.meta.get('theme') !== next.theme) this.meta.set('theme', next.theme)
+    if (this.meta.get('targetMinutes') !== next.targetMinutes) {
+      if (next.targetMinutes === undefined) this.meta.delete('targetMinutes')
+      else this.meta.set('targetMinutes', next.targetMinutes)
+    }
 
     const shelf: StoredShelfItem[] = next.shelf.map(({ block, ...rest }) => ({ blockId: block.id, ...rest }))
     if (JSON.stringify(shelf) !== JSON.stringify(this.shelf.toArray())) {

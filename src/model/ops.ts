@@ -33,6 +33,14 @@ export const setTheme = (deck: Deck, theme: ThemeId): Deck => (deck.theme === th
 
 export const setTitle = (deck: Deck, title: string): Deck => (deck.title === title ? deck : { ...deck, title })
 
+/** No minutes, or a count that isn't positive, removes the target. */
+export function setTargetMinutes(deck: Deck, minutes: number | undefined): Deck {
+  const target = minutes && minutes > 0 ? minutes : undefined
+  if (deck.targetMinutes === target) return deck
+  const { targetMinutes: _, ...rest } = deck
+  return target ? { ...rest, targetMinutes: target } : rest
+}
+
 export function insertSlide(deck: Deck, index: number, slide: Slide): Deck {
   const slides = [...deck.slides]
   slides.splice(index, 0, slide)

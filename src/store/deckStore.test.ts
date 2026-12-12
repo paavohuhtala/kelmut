@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { headingBlock, imageBlock, textBlock } from '../model/blocks'
-import { applyLayout, insertSlide, moveSlide, setSlideFields, setTheme, setTitle, slideFromLayout, updateBlock } from '../model/ops'
+import {
+  applyLayout,
+  insertSlide,
+  moveSlide,
+  setSlideFields,
+  setTargetMinutes,
+  setTheme,
+  setTitle,
+  slideFromLayout,
+  updateBlock,
+} from '../model/ops'
 import { blocksIn } from '../model/tree'
 import type { Deck } from '../model/types'
 import { richFromPlain } from '../text/richDoc'
@@ -45,6 +55,14 @@ describe('DeckStore', () => {
   it('reads back what was written', () => {
     const initial = deck()
     expect(current(storeWith(initial))).toEqual(initial)
+  })
+
+  it('stores and removes the target time', () => {
+    const store = storeWith()
+    store.update((d) => setTargetMinutes(d, 20))
+    expect(current(store).targetMinutes).toBe(20)
+    store.update((d) => setTargetMinutes(d, undefined))
+    expect('targetMinutes' in current(store)).toBe(false)
   })
 
   it('keeps the snapshot until something changes', () => {

@@ -15,6 +15,7 @@ import {
   moveToShelf,
   placeFromShelf,
   setSlideFields,
+  setTargetMinutes,
   setTheme,
   setTitle,
   slideFromLayout,
@@ -56,6 +57,14 @@ describe('slides', () => {
   it('changes the title only when it differs', () => {
     expect(setTitle(deck, '')).toBe(deck)
     expect(setTitle(deck, 'Talk').title).toBe('Talk')
+  })
+
+  it('sets and removes the target time', () => {
+    const timed = setTargetMinutes(deck, 20)
+    expect(timed.targetMinutes).toBe(20)
+    expect(setTargetMinutes(timed, 20)).toBe(timed)
+    expect('targetMinutes' in setTargetMinutes(timed, undefined)).toBe(false)
+    expect('targetMinutes' in setTargetMinutes(timed, 0)).toBe(false)
   })
 
   it('changes the theme only when it differs', () => {

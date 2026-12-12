@@ -81,3 +81,35 @@ test('shows what the next press does', async ({ page }) => {
   await expect(next).toContainText('Rebuild the landing steps')
   await expect(next).toContainText('1 until next slide')
 })
+
+test('times the presentation against a target', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-12T09:00:00') })
+  const view = await openFromMenu(page, 'Open presenter view')
+  // Time stands still from here, so each check sees exactly the time the test let pass.
+  await view.clock.pauseAt(new Date('2026-12-12T09:01:00'))
+  const times = view.locator('.presenter-view-times')
+  await expect(times).toContainText('00:00')
+  await expect(times).toContainText('7 slides left')
+  await view.clock.runFor(5000)
+  await expect(times).toContainText('00:00')
+
+  await view.keyboard.press('ArrowRight')
+  await view.clock.runFor(65_000)
+  await expect(times).toContainText('01:05')
+  await expect(times).toContainText('6 slides left')
+
+  await view.getByRole('button', { name: 'Pause timer' }).click()
+  await view.clock.runFor(10_000)
+  await expect(times).toContainText('01:05')
+
+  await view.getByRole('button', { name: 'Set target' }).click()
+  await view.getByRole('spinbutton', { name: 'Target time in minutes' }).fill('20')
+  await view.keyboard.press('Enter')
+  await expect(times).toContainText('18:55 left')
+
+  await view.getByRole('button', { name: 'Reset timer' }).click()
+  await view.getByRole('button', { name: 'Start timer' }).click()
+  await view.clock.runFor(2000)
+  await expect(times).toContainText('00:02')
+  await expect(times).toContainText('19:58 left')
+})

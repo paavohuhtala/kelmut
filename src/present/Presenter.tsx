@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import type { Slide as SlideData } from '../model/types'
-import { animateMovingImages, matchedBlocks, measureMovingImages } from '../render/magicTransition'
+import { showSharperPictures, matchedBlocks, measureMovingImages } from '../render/magicTransition'
 import { enteringWith, playEntrances, prefersReducedMotion } from '../render/motion'
 import { Slide, type Motion } from '../render/Slide'
 import { back, forward, presentedSlides, revealsOf, startPosition, toFirst, toLast, type Move, type Position } from './steps'
@@ -56,8 +56,10 @@ export function Presenter({ slides: all, startSlideId, onExit }: Props) {
       await Promise.all(images.map((img) => img.decode().catch(() => {})))
       if (root.current) after = measureMovingImages(root.current)
     })
-    viewTransition.ready.then(() => animateMovingImages(before, after)).catch(() => {})
+    let hidden: Animation[] = []
+    viewTransition.ready.then(() => (hidden = showSharperPictures(before, after))).catch(() => {})
     viewTransition.finished.finally(() => {
+      for (const animation of hidden) animation.cancel()
       delete html.dataset.transition
       delete html.dataset.direction
       html.style.removeProperty('--transition-duration')

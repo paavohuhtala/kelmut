@@ -24,57 +24,39 @@ export function matchedBlocks(from: Slide, to: Slide) {
   return names
 }
 
-type Rect = { x: number; y: number; w: number; h: number }
-/** Where an image's crop frame sits, and where its whole picture sits. */
-type Placement = { box: Rect; picture: Rect }
-
-const rectOf = (element: Element): Rect => {
-  const r = element.getBoundingClientRect()
-  return { x: r.left, y: r.top, w: r.width, h: r.height }
-}
-
+/** How wide each moving picture is on a slide, by its transition name. */
 export function measureMovingImages(root: HTMLElement) {
-  const placements = new Map<string, Placement>()
-  for (const frame of root.querySelectorAll<HTMLElement>('.is-morphing.k-image .b-image-frame')) {
-    const img = frame.querySelector('img')
-    if (img) placements.set(getComputedStyle(frame).viewTransitionName, { box: rectOf(frame), picture: rectOf(img) })
+  const widths = new Map<string, number>()
+  for (const img of root.querySelectorAll<HTMLElement>('.is-morphing.k-image .b-image-frame img')) {
+    widths.set(getComputedStyle(img).viewTransitionName, img.getBoundingClientRect().width)
   }
-  return placements
+  return widths
 }
 
 /**
- * Both snapshots are crops of the same picture. Each is pinned to that picture, which moves from its old to its new
- * placement while the moving box clips it, so the visible pixels never jump and no crossfade is needed.
+ * A snapshot is a picture at one size, and it blurs when enlarged. Only the larger of the two shows, so the picture
+ * only ever shrinks. The new one is live, so it takes over at the end without a visible change. The animations fill
+ * forwards, so cancel them when the transition ends.
  */
-export function animateMovingImages(before: Map<string, Placement>, after: Map<string, Placement>) {
+export function showSharperPictures(before: Map<string, number>, after: Map<string, number>): Animation[] {
   const html = document.documentElement
-  for (const [name, from] of before) {
-    const to = after.get(name)
-    if (!to) continue
+  const hidden: Animation[] = []
+  for (const [name, oldWidth] of before) {
+    const newWidth = after.get(name)
+    if (newWidth === undefined) continue
     const group = html
       .getAnimations({ subtree: true })
       .find((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === `::view-transition-group(${name})`)
-    const { duration, easing, delay } = group?.effect?.getTiming() ?? {}
-    const pin = (snapshot: Placement, at: Placement): Keyframe => {
-      const scale = at.picture.w / snapshot.picture.w
-      return {
-        left: `${at.picture.x + (snapshot.box.x - snapshot.picture.x) * scale - at.box.x}px`,
-        top: `${at.picture.y + (snapshot.box.y - snapshot.picture.y) * scale - at.box.y}px`,
-        width: `${snapshot.box.w * scale}px`,
-        height: `${snapshot.box.h * scale}px`,
-      }
-    }
-    for (const [pseudo, snapshot] of [
-      ['old', from],
-      ['new', to],
-    ] as const) {
-      html.animate([pin(snapshot, from), pin(snapshot, to)], {
+    const { duration, delay } = group?.effect?.getTiming() ?? {}
+    const smaller = oldWidth > newWidth ? 'new' : 'old'
+    hidden.push(
+      html.animate([{ opacity: 0 }, { opacity: 0 }], {
         duration,
-        easing,
         delay,
         fill: 'both',
-        pseudoElement: `::view-transition-${pseudo}(${name})`,
-      })
-    }
+        pseudoElement: `::view-transition-${smaller}(${name})`,
+      }),
+    )
   }
+  return hidden
 }

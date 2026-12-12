@@ -106,7 +106,10 @@ function SlotView({ slot, mode, motion }: { slot: SlotNode; mode: RenderMode; mo
   ]
     .filter(Boolean)
     .join(' ')
-  const style = moving && block ? ({ '--morph': moving, '--morph-class': movingClass(block.kind) } as CSSProperties) : undefined
+  const style =
+    moving && block
+      ? ({ '--morph': moving, '--morph-class': movingClass(block.kind), '--morph-picture': `${moving}-picture` } as CSSProperties)
+      : undefined
   const content = block ? (
     <BlockView block={block} mode={mode} slotId={slot.id} emphasis={slot.emphasis} subheading={slot.role !== 'title'} />
   ) : mode === 'preview' ? (

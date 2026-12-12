@@ -65,19 +65,23 @@
   max-width: 100%;
 }
 
-/* Moving images are pinned to their picture by magicTransition.ts and clipped by the moving box. Letting the picture
-   overflow its crop puts the whole picture in each snapshot, so the moving box is always filled. A named element is
-   left out of the page snapshot, so the overflow never shows on the slides themselves. */
+/* A moving image is two nested groups: its crop frame, which moves and clips, and its whole picture inside, which
+   moves from the old crop to the new one. A named element is captured whole, without its ancestors' clipping, so the
+   picture never has to spill past its crop on the slide itself. */
 .presenter .slot.is-morphing.k-image .b-image-frame {
-  overflow: visible;
+  view-transition-group: contain;
+}
+.presenter .slot.is-morphing.k-image .b-image-frame img {
+  view-transition-name: var(--morph-picture);
+  view-transition-class: morph-picture;
 }
 ::view-transition-group(*.morph-image) {
   overflow: clip;
 }
-::view-transition-old(*.morph-image),
-::view-transition-new(*.morph-image) {
+/* Both snapshots are the same picture, so there is nothing to crossfade. magicTransition.ts hides the smaller one. */
+::view-transition-old(*.morph-picture),
+::view-transition-new(*.morph-picture) {
   animation: none;
-  inset: auto;
 }
 
 /* Moving text keeps its proportions instead of stretching to the moving box. */

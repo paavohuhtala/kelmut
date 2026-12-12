@@ -37,13 +37,18 @@ export async function putAsset(blob: Blob) {
 export const getAsset = (src: string) => run<Blob | undefined>('readonly', (s) => s.get(src.slice(PREFIX.length)))
 
 // Object URLs keep their blob in memory, so each is released once nothing shows it.
-const urls = new Map<string, { url: Promise<string>; users: number }>()
+// `ready` holds the URL once known, so a slide that mounts while another shows the image renders it at once. A view
+// transition captures that first render, so a URL that arrived later would pop in after the move.
+const urls = new Map<string, { url: Promise<string>; ready?: string; users: number }>()
 
 function acquire(src: string) {
   let entry = urls.get(src)
   if (!entry) {
-    const url = getAsset(src).then((blob) => (blob ? URL.createObjectURL(blob) : ''))
-    entry = { url, users: 0 }
+    const created: { url: Promise<string>; ready?: string; users: number } = {
+      url: getAsset(src).then((blob) => (created.ready = blob ? URL.createObjectURL(blob) : '')),
+      users: 0,
+    }
+    entry = created
     urls.set(src, entry)
   }
   entry.users++
@@ -71,5 +76,5 @@ export function useAssetUrl(src: string) {
     }
   }, [src, asset])
   if (!asset) return src
-  return resolved?.src === src ? resolved.url : undefined
+  return resolved?.src === src ? resolved.url : urls.get(src)?.ready
 }

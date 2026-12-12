@@ -177,12 +177,19 @@ function BlockContent({ block, emphasis, subheading, rich, plain, overflowWarnin
   }
 }
 
+// Proportions by image, kept once known so the next slide showing an image crops it right from its first render.
+const knownRatios = new Map<string, number>()
+
 /** An image in its crop. Its proportions come from the picture itself, so they are known once it loads. */
 export function CroppedImage({ src, alt, crop, ref }: { src: string; alt: string; crop: Crop; ref?: Ref<HTMLImageElement> }) {
   const url = useAssetUrl(src)
-  const [ratio, setRatio] = useState<number>()
+  const [measured, setMeasured] = useState<{ src: string; ratio: number }>()
+  const ratio = measured?.src === src ? measured.ratio : knownRatios.get(src)
   const measure = (img: HTMLImageElement) => {
-    if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight)
+    if (!img.naturalWidth || !img.naturalHeight) return
+    const next = img.naturalWidth / img.naturalHeight
+    knownRatios.set(src, next)
+    if (next !== ratio) setMeasured({ src, ratio: next })
   }
   if (!url) return <div className="image-loading" />
   const style = { '--x': crop.x, '--y': crop.y, '--zoom': crop.zoom, ...(ratio && { '--ratio': ratio }) } as CSSProperties

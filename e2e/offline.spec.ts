@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('loads and opens decks without a network after the first visit', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.locator('.deck-card')).toHaveCount(1)
+  await expect(page.locator('.deck-card')).toHaveCount(2)
   await page.evaluate(() => navigator.serviceWorker.ready)
   // The first visit installs the worker, and the next load is the first one it serves.
   await page.reload()

@@ -9,7 +9,7 @@ A local-first, browser-based presentation editor. Slides are structured content 
 - Checks: `pnpm check` (typecheck, oxlint, oxfmt check, Vitest). `pnpm format` formats with oxfmt and applies oxlint's fixes. `pnpm test:e2e` runs Playwright in Chromium against a dev server on port 5199, and `pnpm test:firefox` runs them in Firefox. `pnpm exec playwright test` runs both. `pnpm test:offline` builds the app and checks it works offline, against a preview on port 5198. `pnpm build` also builds the service worker.
 - CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests: `pnpm check`, `pnpm build`, both browsers and `pnpm test:offline`. Run both browsers before pushing. A Firefox-only failure is still a failure.
 - Port 5173 is the user's own dev server, with their real decks. Don't edit decks there. Check changes on port 5199, which keeps separate storage, preferably with throwaway Playwright screenshot specs. Parallel Playwright runs share port 5199 and stop each other's server, so a separate run needs its own port.
-- `/?sheet` renders the sample deck in every theme and variant, for checking renderer and theme changes.
+- `/?sheet` renders the built-in decks in every theme and variant, for checking renderer and theme changes.
 
 ## UI and copy
 - Load the `ui-design-copy` skill before any UI, UX or user-visible text work, including mockups, prototypes and default themes.

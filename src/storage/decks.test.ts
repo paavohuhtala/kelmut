@@ -23,9 +23,10 @@ beforeEach(async () => {
 })
 
 describe('decks', () => {
-  it('starts with the sample deck once, and stays empty once every deck is deleted', async () => {
-    const [sample] = await storage.decks.listDecks()
-    await storage.decks.deleteDeck(sample)
+  it('starts with the built-in decks once, about Kelmut first, and stays empty once every deck is deleted', async () => {
+    const first = await storage.decks.listDecks()
+    expect(first.map((entry) => entry.title)).toEqual(['About Kelmut', 'Kallio Point light'])
+    for (const entry of first) await storage.decks.deleteDeck(entry)
     vi.resetModules()
     const { listDecks } = await import('./decks')
     expect(await listDecks()).toEqual([])

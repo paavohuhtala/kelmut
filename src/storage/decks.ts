@@ -1,6 +1,7 @@
 import { IndexeddbPersistence } from 'y-indexeddb'
 import * as Y from 'yjs'
 import { newId } from '../model/ids'
+import { introDeck } from '../model/introDeck'
 import { sampleDeck } from '../model/sample'
 import type { Deck, Slide, ThemeId } from '../model/types'
 import { DeckStore } from '../store/deckStore'
@@ -23,13 +24,13 @@ export type DeckEntry = {
 const LEGACY_DOC = 'kelmut-deck'
 const entries = objectStore('kelmut-decks', 'decks', { keyPath: 'id' })
 
-export const entryOf = (id: string, docName: string, deck: Deck): DeckEntry => ({
+export const entryOf = (id: string, docName: string, deck: Deck, updated = Date.now()): DeckEntry => ({
   id,
   docName,
   title: deck.title,
   theme: deck.theme,
   cover: deck.slides[0] ?? null,
-  updated: Date.now(),
+  updated,
   images: [...imageSources(deck)].filter(isAssetRef),
 })
 
@@ -44,17 +45,17 @@ async function withDocument<T>(docName: string, work: (store: DeckStore) => T) {
   return result
 }
 
-// A deck made while the first visit's sample deck is still being made would end up behind it.
+// A deck made while the first visit's decks are still being made would end up behind it.
 export async function createDeck(deck: Deck): Promise<DeckEntry> {
   await ensureDecks()
   return addDeck(deck)
 }
 
-async function addDeck(deck: Deck): Promise<DeckEntry> {
+async function addDeck(deck: Deck, updated?: number): Promise<DeckEntry> {
   const id = newId('deck')
   const docName = `kelmut-deck-${id}`
   await withDocument(docName, (store) => store.seed(deck))
-  const entry = entryOf(id, docName, deck)
+  const entry = entryOf(id, docName, deck, updated)
   await saveEntry(entry)
   return entry
 }
@@ -87,7 +88,7 @@ export function watchDeletion(id: string, onDeleted: () => void) {
   return () => channel.close()
 }
 
-// The first visit gets the sample deck, or the deck kept before the home screen existed. Later visits with no decks
+// The first visit gets the built-in decks, or the deck kept before the home screen existed. Later visits with no decks
 // left stay empty.
 let firstRun: Promise<void> | null = null
 function ensureDecks() {
@@ -98,7 +99,9 @@ function ensureDecks() {
       const deck = await withDocument(LEGACY_DOC, (store) => store.getSnapshot())
       if (deck && deck.slides.length) return void (await saveEntry(entryOf(newId('deck'), LEGACY_DOC, deck)))
     }
-    await addDeck(sampleDeck())
+    const sample = await addDeck(sampleDeck())
+    // Newer by at least a moment, the deck about Kelmut lists first.
+    await addDeck(introDeck(), Math.max(Date.now(), sample.updated + 1))
   })()
   return firstRun
 }

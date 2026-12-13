@@ -7,9 +7,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible()
 })
 
-test('a first visit has the sample deck, and a new deck lists first and keeps its place when another opens', async ({ page }) => {
-  await expect(page.locator('.deck-card')).toHaveCount(1)
-  await expect(card(page, 'Kallio Point light')).toBeVisible()
+test('a first visit has the built-in decks, and a new deck lists first and keeps its place when another opens', async ({ page }) => {
+  await expect(page.locator('.deck-name')).toHaveText(['About Kelmut', 'Kallio Point light'])
 
   await page.getByRole('button', { name: 'New deck' }).click()
   await expect(page.locator('.thumb')).toHaveCount(1)
@@ -17,14 +16,14 @@ test('a first visit has the sample deck, and a new deck lists first and keeps it
   await title.fill('Harbour survey')
   await title.press('Enter')
   await page.getByRole('button', { name: 'Decks' }).click()
-  await expect(page.locator('.deck-name')).toHaveText(['Harbour survey', 'Kallio Point light'])
+  await expect(page.locator('.deck-name')).toHaveText(['Harbour survey', 'About Kelmut', 'Kallio Point light'])
   await page.goBack()
   await expect(title).toHaveValue('Harbour survey')
 
   await page.getByRole('button', { name: 'Decks' }).click()
   await card(page, 'Kallio Point light').click()
   await page.getByRole('button', { name: 'Decks' }).click()
-  await expect(page.locator('.deck-name')).toHaveText(['Harbour survey', 'Kallio Point light'])
+  await expect(page.locator('.deck-name')).toHaveText(['Harbour survey', 'About Kelmut', 'Kallio Point light'])
 })
 
 test('deletes decks after asking, stays empty, and sends a deleted deck home', async ({ page }) => {
@@ -38,13 +37,16 @@ test('deletes decks after asking, stays empty, and sends a deleted deck home', a
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   // A closed dialog leaves the accessibility tree before it leaves the page.
   await expect(page.locator('dialog')).toHaveCount(0)
-  await expect(page.locator('.deck-card')).toHaveCount(2)
+  await expect(page.locator('.deck-card')).toHaveCount(3)
   await card(page, 'Untitled deck').press('Delete')
   await dialog.getByRole('button', { name: 'Delete' }).click()
-  await expect(page.locator('.deck-card')).toHaveCount(1)
+  await expect(page.locator('.deck-card')).toHaveCount(2)
 
-  await card(page, 'Kallio Point light').press('Delete')
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  for (const name of ['Kallio Point light', 'About Kelmut']) {
+    await card(page, name).press('Delete')
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+    await expect(page.locator('dialog')).toHaveCount(0)
+  }
   await expect(page.locator('.deck-card')).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible()
@@ -89,5 +91,5 @@ test('a deck deleted in another tab closes there and stays deleted', async ({ pa
   await card(home, 'Untitled deck').press('Delete')
   await home.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible()
-  await expect(page.locator('.deck-card')).toHaveCount(1)
+  await expect(page.locator('.deck-card')).toHaveCount(2)
 })

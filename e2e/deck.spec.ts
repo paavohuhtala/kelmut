@@ -16,9 +16,9 @@ test('opens the sample deck without errors and keeps it across reloads', async (
   expect(errors).toEqual([])
 })
 
-test('fits the sample text in every theme and variant', async ({ page }) => {
+test('fits the text of the built-in decks in every theme and variant', async ({ page }) => {
   await page.goto('/?sheet')
-  await expect(page.locator('.slide')).toHaveCount(3 * 2 * 8)
+  await expect(page.locator('.slide')).toHaveCount(3 * 2 * 16)
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('[data-overflow]')).toHaveCount(0)
 })

@@ -19,17 +19,17 @@ test('exports a deck, and imports it in another browser with images after refusi
   const other = await browser.newContext()
   const fresh = await other.newPage()
   await fresh.goto('/')
-  await expect(fresh.locator('.deck-card')).toHaveCount(1)
+  await expect(fresh.locator('.deck-card')).toHaveCount(2)
   const notes = testInfo.outputPath('notes.kelmut')
   await writeFile(notes, 'just some notes')
   await fresh.getByLabel('Import decks').setInputFiles(notes)
   await expect(fresh.getByRole('alert')).toHaveText(
     'Couldn’t open “notes.kelmut”. Choose a .kelmut file exported from Kelmut.'.replace('’', "'"),
   )
-  await expect(fresh.locator('.deck-card')).toHaveCount(1)
+  await expect(fresh.locator('.deck-card')).toHaveCount(2)
 
   await fresh.getByLabel('Import decks').setInputFiles(file)
-  await expect(fresh.locator('.deck-card')).toHaveCount(2)
+  await expect(fresh.locator('.deck-card')).toHaveCount(3)
   await fresh.locator('.deck-card').first().click()
   await expect(fresh.locator('.thumb')).toHaveCount(8)
   await fresh.getByRole('tab', { name: 'Shelf' }).click()

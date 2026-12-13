@@ -11,12 +11,26 @@ test.beforeEach(async ({ page }) => {
   await expect(presenter(page)).toBeVisible()
 })
 
-test('moves by click, key and reveal, stays on the last step, and returns to the deck at that slide', async ({ page }) => {
+test('moves by click, key and reveal, keeps still while text is selected, stays on the last step, and returns to the deck at that slide', async ({
+  page,
+}) => {
   await expect(current(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
   await presenter(page).click()
   await expect(current(page).getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
   await presenter(page).click({ button: 'right' })
-  await expect(current(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })).toBeVisible()
+  const title = current(page).getByRole('heading', { name: 'Restoring the Kallio Point light' })
+  await expect(title).toBeVisible()
+
+  const box = await title.boundingBox()
+  if (!box) throw new Error('not laid out')
+  await page.mouse.move(box.x + 4, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => document.getSelection()?.toString())).not.toBe('')
+  await expect(title).toBeVisible()
+  await presenter(page).click()
+  await expect(current(page).getByRole('heading', { name: 'Why the light still matters' })).toBeVisible()
 
   await page.keyboard.press('End')
   const held = current(page).locator('[data-reveal]')

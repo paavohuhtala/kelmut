@@ -14,6 +14,9 @@ type Props = { deckId: string; fullscreen: boolean; slides: SlideData[]; startSl
 
 const noMoving: ReadonlyMap<string, string> = new Map()
 
+// Further than a hand shakes during a click.
+const DRAG_DISTANCE = 4
+
 export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: Props) {
   const [at, setAt] = useState<Place>(() => placeOf(slides, startPosition(slides, startSlideId)))
   const typed = useRef('')
@@ -137,7 +140,15 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     const stage = root.current
     if (fullscreen) stage?.requestFullscreen?.().catch(() => {})
     const handleFullscreen = () => onFullscreenChange()
-    const handleClick = () => onClick()
+    // Releasing the mouse after dragging across text, to select it, clicks too. That click isn't for moving on.
+    let pressedAt: { x: number; y: number } | null = null
+    const handlePress = (e: MouseEvent) => {
+      pressedAt = { x: e.clientX, y: e.clientY }
+    }
+    const handleClick = (e: MouseEvent) => {
+      const dragged = pressedAt && Math.hypot(e.clientX - pressedAt.x, e.clientY - pressedAt.y) > DRAG_DISTANCE
+      if (!dragged) onClick()
+    }
     const swallow = (e: Event) => {
       e.stopPropagation()
       e.preventDefault()
@@ -146,12 +157,14 @@ export function Presenter({ deckId, fullscreen, slides, startSlideId, onExit }: 
     document.addEventListener('fullscreenchange', handleFullscreen)
     window.addEventListener('keydown', onKey, true)
     for (const type of ['copy', 'cut', 'paste']) window.addEventListener(type, swallow, true)
+    stage?.addEventListener('mousedown', handlePress)
     stage?.addEventListener('click', handleClick)
     stage?.addEventListener('contextmenu', onContextMenu)
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreen)
       window.removeEventListener('keydown', onKey, true)
       for (const type of ['copy', 'cut', 'paste']) window.removeEventListener(type, swallow, true)
+      stage?.removeEventListener('mousedown', handlePress)
       stage?.removeEventListener('click', handleClick)
       stage?.removeEventListener('contextmenu', onContextMenu)
     }

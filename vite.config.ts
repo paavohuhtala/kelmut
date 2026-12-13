@@ -4,6 +4,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // GitHub Pages serves the app from the repository's path.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),
     VitePWA({

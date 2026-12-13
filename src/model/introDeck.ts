@@ -54,16 +54,16 @@ const slides = (): IntroSlide[] => [
     notes: 'Changing the layout keeps the content. Whatever the new layout has no room for waits on the shelf.',
   },
   {
-    layout: 'side-by-side',
+    layout: 'two-columns',
     blocks: [
       headingBlock('Motion without setup'),
+      imageBlock(layoutDrawing, 'A slide drawn as its areas, a heading over a text half and a picture half'),
       {
         ...textBlock(
-          'The drawing moved here from the slide before instead of entering again. Content that appears on consecutive slides does that by itself.\nThis text waited for a press, because Reveal on click is on in its settings.',
+          'The drawing moved here from where it was on the slide before, instead of entering again. Content that appears on consecutive slides does that by itself.\nThis text waited for a press, because Reveal on click is on in its settings.',
         ),
         reveal: true,
       },
-      imageBlock(layoutDrawing, 'A slide drawn as its areas, a heading over a text half and a picture half'),
     ],
     notes: 'Present from the slide before this one to see both.',
   },

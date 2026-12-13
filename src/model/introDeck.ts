@@ -60,7 +60,7 @@ const slides = (): IntroSlide[] => [
       imageBlock(layoutDrawing, 'A slide drawn as its areas, a heading over a text half and a picture half'),
       {
         ...textBlock(
-          'The drawing moved here from where it was on the slide before, instead of entering again. Content that appears on consecutive slides does that by itself.\nThis text waited for a press, because Reveal on click is on in its settings.',
+          'The drawing moved here from the right half of the slide before. Content that appears on consecutive slides moves to its new place by itself.\nThis text waited for a press, because Reveal on click is on in its settings.',
         ),
         reveal: true,
       },

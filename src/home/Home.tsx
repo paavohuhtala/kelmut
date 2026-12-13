@@ -1,11 +1,11 @@
-import { Plus, Upload } from 'lucide-react'
+import { Plus, RotateCcw, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ContextMenu, menuPoint, type Point } from '../editor/ContextMenu'
 import { blankDeck } from '../model/ops'
 import { Slide } from '../render/Slide'
 import { openDeck } from '../route'
 import { DeckFileError } from '../storage/deckFile'
-import { createDeck, deleteDeck, deleteUnusedImages, importDeck, listDecks, type DeckEntry } from '../storage/decks'
+import { createDeck, deleteDeck, deleteUnusedImages, importDeck, listDecks, resetDecks, type DeckEntry } from '../storage/decks'
 import { downloadDeck } from '../storage/saveFile'
 import { ThemeContext } from '../themes'
 import './home.css'
@@ -28,12 +28,16 @@ function importMessage(name: string, error: unknown) {
   return `Couldn't open “${name}”. Choose a .kelmut file exported from Kelmut.`
 }
 
+// Development and preview builds can start over, since trying things there fills the list.
+const canReset = import.meta.env.DEV || import.meta.env.VITE_PREVIEW === 'true'
+
 const newDeck = async () => openDeck((await createDeck(blankDeck())).id)
 
 export function Home() {
   const [decks, setDecks] = useState<DeckEntry[] | null>(null)
   const [menu, setMenu] = useState<(Point & { entry: DeckEntry }) | null>(null)
   const [deleting, setDeleting] = useState<DeckEntry | null>(null)
+  const [resetting, setResetting] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -72,6 +76,12 @@ export function Home() {
       <header className="home-bar">
         <h1>Decks</h1>
         <div className="home-actions">
+          {canReset && (
+            <button type="button" className="button" onClick={() => setResetting(true)}>
+              <RotateCcw size={14} strokeWidth={2} aria-hidden />
+              Reset to sample decks
+            </button>
+          )}
           <button type="button" className="button" onClick={() => fileInput.current?.click()}>
             <Upload size={14} strokeWidth={2} aria-hidden />
             Import
@@ -146,19 +156,43 @@ export function Home() {
           onClose={() => setMenu(null)}
         />
       )}
-      {deleting && <ConfirmDelete entry={deleting} onConfirm={() => void remove(deleting)} onClose={() => setDeleting(null)} />}
+      {deleting && (
+        <Confirm
+          title={`Delete “${titleOf(deleting)}”?`}
+          action="Delete"
+          onConfirm={() => void remove(deleting)}
+          onClose={() => setDeleting(null)}
+        >
+          You can't undo this.
+        </Confirm>
+      )}
+      {resetting && (
+        <Confirm
+          title="Reset to the sample decks?"
+          action="Reset"
+          onConfirm={() => {
+            setImportError(null)
+            void resetDecks().then(setDecks)
+          }}
+          onClose={() => setResetting(false)}
+        >
+          This deletes every deck in this browser, with its images, and adds the sample decks back. You can't undo this.
+        </Confirm>
+      )}
     </div>
   )
 }
 
-/** Deleting a deck can't be undone, so it asks first. */
-function ConfirmDelete({ entry, onConfirm, onClose }: { entry: DeckEntry; onConfirm: () => void; onClose: () => void }) {
+type ConfirmProps = { title: string; action: string; children: string; onConfirm: () => void; onClose: () => void }
+
+/** Asks before something that can't be undone. */
+function Confirm({ title, action, children, onConfirm, onClose }: ConfirmProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current?.showModal(), [])
   return (
     <dialog ref={dialog} className="confirm" aria-labelledby="confirm-title" onClose={onClose}>
-      <h2 id="confirm-title">Delete “{titleOf(entry)}”?</h2>
-      <p>You can't undo this.</p>
+      <h2 id="confirm-title">{title}</h2>
+      <p>{children}</p>
       <form method="dialog" className="confirm-actions">
         <button type="submit" className="button" autoFocus>
           Cancel
@@ -171,7 +205,7 @@ function ConfirmDelete({ entry, onConfirm, onClose }: { entry: DeckEntry; onConf
             dialog.current?.close()
           }}
         >
-          Delete
+          {action}
         </button>
       </form>
     </dialog>

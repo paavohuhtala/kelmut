@@ -12,6 +12,7 @@ async function freshStorage() {
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
   })
   vi.resetModules()
   return { decks: await import('./decks'), assets: await import('./assets'), files: await import('./deckFile') }
@@ -30,6 +31,15 @@ describe('decks', () => {
     vi.resetModules()
     const { listDecks } = await import('./decks')
     expect(await listDecks()).toEqual([])
+  })
+
+  it('resets to the built-in decks, deleting every other deck and stored image', async () => {
+    const own = await storage.decks.createDeck(blankDeck())
+    await storage.assets.putAsset(new Blob(['picture'], { type: 'image/png' }))
+    const reset = await storage.decks.resetDecks()
+    expect(reset.map((entry) => entry.title)).toEqual(['About Kelmut', 'Kallio Point light'])
+    expect(await storage.decks.getDeck(own.id)).toBeUndefined()
+    expect(await storage.assets.storedAssets()).toEqual([])
   })
 
   it("doesn't bring back a deck deleted while it was open", async () => {

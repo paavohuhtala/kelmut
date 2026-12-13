@@ -93,3 +93,24 @@ test('a deck deleted in another tab closes there and stays deleted', async ({ pa
   await expect(page.getByRole('heading', { name: 'Decks' })).toBeVisible()
   await expect(page.locator('.deck-card')).toHaveCount(2)
 })
+
+test('resets to the sample decks after asking', async ({ page }) => {
+  await page.getByRole('button', { name: 'New deck' }).click()
+  await expect(page.locator('.thumb')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Decks' }).click()
+  await card(page, 'Kallio Point light').press('Delete')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(page.locator('.deck-name')).toHaveText(['Untitled deck', 'About Kelmut'])
+
+  await page.getByRole('button', { name: 'Reset to sample decks' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Reset to the sample decks?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(page.locator('.deck-card')).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Reset to sample decks' }).click()
+  await dialog.getByRole('button', { name: 'Reset' }).click()
+  await expect(page.locator('.deck-name')).toHaveText(['About Kelmut', 'Kallio Point light'])
+  await page.reload()
+  await expect(page.locator('.deck-name')).toHaveText(['About Kelmut', 'Kallio Point light'])
+})

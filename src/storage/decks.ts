@@ -99,11 +99,25 @@ function ensureDecks() {
       const deck = await withDocument(LEGACY_DOC, (store) => store.getSnapshot())
       if (deck && deck.slides.length) return void (await saveEntry(entryOf(newId('deck'), LEGACY_DOC, deck)))
     }
-    const sample = await addDeck(sampleDeck())
-    // Newer by at least a moment, the deck about Kelmut lists first.
-    await addDeck(introDeck(), Math.max(Date.now(), sample.updated + 1))
+    await addBuiltInDecks()
   })()
   return firstRun
+}
+
+async function addBuiltInDecks() {
+  const sample = await addDeck(sampleDeck())
+  // Newer by at least a moment, the deck about Kelmut lists first.
+  await addDeck(introDeck(), Math.max(Date.now(), sample.updated + 1))
+}
+
+/** Deletes every deck and stored image, and adds the built-in decks again. Returns the new list. */
+export async function resetDecks() {
+  await ensureDecks()
+  for (const entry of await entries.run<DeckEntry[]>('readonly', (s) => s.getAll())) await deleteDeck(entry)
+  await deleteAssets(await storedAssets())
+  localStorage.removeItem(UNUSED_KEY)
+  await addBuiltInDecks()
+  return listDecks()
 }
 
 /** Every deck, most recently edited first. */

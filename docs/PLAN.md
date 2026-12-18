@@ -7,7 +7,7 @@ Decisions so far: local-first PWA (IndexedDB plus file export/import), a 16:9 lo
 
 The prototype phase is done. `prototypes/` holds the Split tree editor that won over two other layout models, plus prototypes for the document store, themes and motion, scale, paste and keyboard editing. `prototypes/README.md` records what each one found. This plan describes the application built from those results.
 
-**Deferred past the MVP:** PDF export and printing, advanced image options (crop, focal point, backdrop), syntax highlighting, backend and multi-user editing, sharing, and presenter view (second window, timer, notes).
+**Deferred past the MVP:** PDF export and printing, advanced image options, syntax highlighting, backend and multi-user editing, sharing, and presenter view. The presenter view and image cropping are built since. See Phases for where things stand.
 
 ## Product principles
 1. **No absolute positioning.** Layout is a tree of splits and layers. Ratios snap to ¼, ⅓, ½, ⅔ and ¾.
@@ -36,10 +36,10 @@ LayoutNode = Split  { id, dir: 'row' | 'col', sizes: (number | 'band')[], childr
 
 Block = heading { content }               content is ProseMirror JSON in a Y.XmlFragment
       | text    { content }
-      | image   { src: 'asset:<sha256>', alt, caption?, fit?: 'cover' | 'contain', anchor? }
+      | image   { src: 'asset:<sha256>', alt, caption?, crop?: { x, y, zoom } }
       | quote   { content, attribution }
       | code    { code }
-      (each block: { id, reveal? })
+      (each block: { id, reveal? }, and every kind but image also shrinkToFit?)
 ```
 - A slide stores its layout tree as one plain value. Trees are small, so concurrent layout edits to one slide resolve to the last writer. Slots reference blocks by id in the deck-wide `blocks` map, so moving content between areas, slides and the shelf only rewrites references, and text keeps its own fragment and edit history wherever it goes.
 - **Ops** (`ops.ts`) are pure functions on a plain deck snapshot. The store writes the difference back in one Yjs transaction, which is one undo step. Reads keep a cached snapshot per block and per slide. At 300 slides a read after a one-slide change takes under 1 ms and a write a few ms.
@@ -49,7 +49,7 @@ Block = heading { content }               content is ProseMirror JSON in a Y.Xml
 - **Layout mapping order** when switching layouts: role areas first, then preferences, then any free content area. Headings only go to the title role. The rest goes to the shelf.
 - **Shelf:** a deck-wide tab in the bottom panel, next to Speaker notes. It holds content set aside from slides, labelled with its source slide, and becomes the deck's media bin for images, snippets, code files and links. Image areas pick from it through a media picker, which also guarantees the same asset reference for magic transitions.
 - **Edge-to-edge is per area.** The layout sets each area's default, the content type decides whether it can bleed at all (images can, text keeps its margin), and the user can override it. Ratios measure the whole slide, so a ½ split is exactly the middle. Each area pads itself: the theme margin on slide edges, half the gap toward an inset neighbour, the full gap toward a bleeding neighbour, and nothing where it bleeds itself. Neighbouring areas that both bleed meet at the theme's seam, which makes image strips and mosaics.
-- **Images:** `fit` is fill (crop to cover) or fit (letterbox), and `anchor` is one of nine positions that stays visible or that the image sticks to. Later, with advanced image options: original size, a focal point, a crop rectangle applied before fitting, a backdrop for the space a fitted image leaves (theme, transparent, palette color or blurred copy), and background removal as a reversible derived asset.
+- **Images:** a crop sets how an image sits in its area, whatever the area's shape. `x` and `y` (0 to 1) are the focal point, lined up with the same point of the area, and `zoom` runs from 0 (the whole image, letterboxed) through 1 (just covering the area) to 5. Older decks stored `fit` and `anchor`, which `cropOf` reads as a crop. Later, with advanced image options: original size, a backdrop for the space a letterboxed image leaves (theme, transparent, palette color or blurred copy), and background removal as a reversible derived asset.
 
 ### Rich text
 - ProseMirror per block: a flow schema (paragraphs and nested lists) for body text and a one-line schema for headings and quotes, both with bold, italic, inline code and links.
@@ -68,7 +68,7 @@ Block = heading { content }               content is ProseMirror JSON in a Y.Xml
   - **Editorial** (Source Serif 4 headings, Source Sans 3 body, generous margins, slow fades) for narrative talks read up close.
   - **Signal** (condensed heavy Archivo, dark by default, yellow inverted, fast wipes and pushes) for keynotes on projectors.
 - Later, user overrides (accent color, fonts) merge onto the base theme.
-- **Text fitting:** step down the theme's type scale (at most 2 steps), then mark the area "Text doesn't fit". Never shrink text without limit, and never grow the area. Fitting waits until a slide is actually rendered (see Scale).
+- **Text fitting:** step down the theme's type scale (at most 2 steps), then mark the area "Text doesn't fit". Never grow the area. Text shrinks without limit only when its "Shrink text to fit" setting is on. Fitting waits until a slide is actually rendered (see Scale).
 
 ### Renderer (`src/render/`), shared by the editor, thumbnails, presenter and print
 - Each slide renders into a 16:9 container and uses container-query units (`cqw`/`cqh`), so other ratios can come later without data changes.
@@ -89,7 +89,7 @@ Block = heading { content }               content is ProseMirror JSON in a Y.Xml
 - **Canvas** with a toolbar for Split, Layout and the settings panel toggle.
   - **Layout** names the current layout or "Custom", shows previews built from the slide's content, and previews the hovered layout on the canvas at full size.
   - **Split mode** splits an area where you click, and dividers drag between ratio snaps.
-- **Settings panel:** fixed width, closed only explicitly, and only about the selection. Slide settings (variant, hidden) when nothing is selected. Otherwise the selected element's settings: image fill or fit, position, caption, edge-to-edge, alt text, text alignment, reveal on click.
+- **Settings panel:** fixed width, closed only explicitly, and only about the selection. Slide settings (variant, hidden) when nothing is selected. Otherwise the selected element's settings: image crop (a preview that opens the cropper), caption, edge-to-edge, alt text, text alignment, shrink text to fit, reveal on click.
 - **Bottom panel** with Shelf and Speaker notes tabs sharing one expand and collapse control.
 - **Context menus:** areas (element actions such as Clear formatting, then area actions: split into columns or rows, swap with the previous or next area, move to shelf, clear, edge to edge, remove) and slide thumbnails (new slide before and after, move up and down, duplicate, hide, delete). Clear formatting removes inline marks and keeps lists, since lists are structure the theme styles.
 - **Command palette** (Ctrl+K, except in rich text where it adds a link) searches the selected area's and current slide's menu items, layouts, themes, view toggles and undo. It mirrors existing actions and has none of its own.
@@ -108,16 +108,22 @@ Block = heading { content }               content is ProseMirror JSON in a Y.Xml
 
 ### Storage (`src/storage/`)
 - One Y.Doc per deck, persisted with `y-indexeddb`, plus a deck index (title, thumbnail, updated) for the home screen.
-- Export and import as a `.kelmut` zip: the Yjs update, assets, and a readable JSON snapshot.
-- A service worker caches the app shell and fonts for full offline use.
+- A first visit gets two built-in decks: "About Kelmut" (`introDeck.ts`) and the sample deck (`sample.ts`). Development and preview builds offer a reset on the home screen that deletes every deck and image and adds them back.
+- Export and import as a `.kelmut` zip: a manifest, the Yjs update, assets by hash, and a readable JSON snapshot.
+- A service worker caches the app shell and fonts for full offline use. A new version waits until the user chooses to update.
+- CI publishes `main` as a preview on GitHub Pages once its checks pass.
 
 ### Presenting (`src/present/`)
-- Full screen from the current slide, on a black backdrop with the slide scaled to fit.
-- Forward: click, Space, Enter, Right, Down, Page Down. Back: right-click, Left, Up, Page Up, Backspace. Home and End jump, Escape returns to the editor on the slide you ended on.
+- Full screen from the current slide, on a black backdrop with the slide scaled to fit. Present also has a menu: with presenter view, without full screen, or open the presenter view alone.
+- Forward: click, Space, Enter, Right, Down, Page Down. Back: right-click, Left, Up, Page Up, Backspace. Home and End jump, a typed slide number and Enter jump to that slide, Escape returns to the editor on the slide you ended on. A click moves on only if the mouse didn't move, so text can be selected.
+- B and W cover the audience screen in black or white, and the same key uncovers it. Forward and back uncover it first instead of moving.
 - Hidden slides are skipped.
-- Later: presenter view in a second window (notes, next slide, timer), touch navigation, and an image lightbox.
+- **Presenter view** in a second window: speaker notes, what comes next, a pausable timer with an optional target time, slides left, and a list of slides to jump to. Both windows read keys the same way and stay in step over a `BroadcastChannel`, finding slides by id (`showLink.ts`).
+- Later: touch navigation and an image lightbox.
 
 ## Phases
+Status: the MVP (phases 0 to 4) and the presenter view (6) are built. Of phase 8, images crop with a focal point and zoom. Syntax highlighting and the rest of the phases are not started.
+
 **MVP**
 0. **Setup:** git, Vite, React and TypeScript, linting and formatting, Vitest, Playwright, PWA plugin, folder structure.
 1. **Model, store, renderer and themes:** types, ops and layouts with unit tests, the Yjs store with undo, the shared renderer, the three themes, text fitting, a sample deck and a read-only viewer route. Port from the prototypes with tests rather than copying.
@@ -127,15 +133,23 @@ Block = heading { content }               content is ProseMirror JSON in a Y.Xml
 
 **After the MVP**
 5. **PDF export and printing:** a print route with `@page { size: 1920px 1080px }` and motion off. Reveals are shown, expandables open or become appendix slides.
-6. **Presenter view.**
+6. **Presenter view.** Built.
 7. **Version history:** autosave plus named Yjs snapshots, with browse and restore.
-8. **Advanced image options and syntax highlighting.**
+8. **Advanced image options and syntax highlighting.** Cropping with a focal point and zoom is built.
 9. **Rich blocks:** image labels and callouts, diagrams laid out automatically (ELK), charts, expandable sections.
 10. **Optional backend:** Yjs sync server (Hocuspocus), sharing, auth, server-side PDF.
 11. **Other ratios and responsive presentations.**
 
-## Key files (initial)
-`package.json`, `vite.config.ts`, `src/model/{types,ops,layouts}.ts`, `src/store/{deckStore,undo}.ts`, `src/themes/{tokens.css,clear.css,editorial.css,signal.css}`, `src/render/{Slide,LayoutNode,blocks/*,motion,magicTransition}.tsx`, `src/text/{schema,listCommands,paste}.ts`, `src/editor/{Editor,DeckBar,ThemeGallery,Rail,Canvas,SettingsPanel,BottomPanel,clipboard}.tsx`, `src/present/Presenter.tsx`, `src/storage/{decks,assets,exportZip}.ts`.
+## Key files
+- `src/model/`: `types.ts`, `ops.ts`, `layouts.ts`, `tree.ts`, `crop.ts`, and the built-in decks `introDeck.ts` and `sample.ts`.
+- `src/store/`: `deckStore.ts`, `tabSync.ts`.
+- `src/themes/`: `index.ts`, `clear.css`, `editorial.css`, `signal.css`, `fonts.css`.
+- `src/render/`: `Slide.tsx`, `BlockView.tsx`, `ImageCropper.tsx`, `motion.ts`, `magicTransition.ts`, `edges.ts`, `useTextFit.ts`, `ThemeSheet.tsx` (`/?sheet`).
+- `src/text/`: `schema.ts`, `listCommands.ts`, `paste.ts`, `undo.ts`, `RichEditor.tsx`.
+- `src/editor/`: `Editor.tsx`, `DeckBar.tsx`, `ThemeGallery.tsx`, `Rail.tsx`, `SettingsPanel.tsx`, `BottomPanel.tsx`, `menus.ts`, `CommandPalette.tsx`, `clipboard.ts`.
+- `src/present/`: `Presenter.tsx`, `PresenterView.tsx`, `steps.ts`, `controls.ts`, `showLink.ts`, `timer.ts`.
+- `src/storage/`: `decks.ts`, `assets.ts`, `deckFile.ts`.
+- `src/home/Home.tsx`, `src/route.ts`.
 
 ## Verification
 - **Unit (Vitest):** model ops (split, merge, ratio snapping, move, layout mapping), store round trips and undo grouping, list rules (the prototype's fuzz harness as tests), paste normalisation (the prototype's Word, Word Online, Google Docs and web page fixtures, plus fixtures captured from the real apps), magic transition matching.

@@ -27,6 +27,7 @@ A local-first, browser-based presentation editor. Slides are structured content 
 
 ## Communication
 - No time estimates in plans, docs or messages. Describe scope and order instead.
+- Build new features straight in the app, not as prototypes in `prototypes/`. Work in small increments and stop for review after each one: propose the order, build the first, report and ask to commit, then continue.
 
 ## Code
 - Keep comments minimal. Comment only on intent the code can't express: a non-obvious constraint, a workaround, a "why". Don't write comments that restate a name or describe what the code obviously does.
